@@ -1,5 +1,6 @@
 # 로컬 개발 전용 MariaDB. 운영 환경에서 사용하지 않습니다.
 # 처음 만들 때만 dbscript/*.sql이 자동 적용됩니다. 스키마를 다시 적용하려면 `docker compose -f docker-compose.dev.yml down -v` 후 다시 올립니다.
+# 문자셋은 utf8mb4로 고정하며, 접속 도구가 다른 문자셋을 요청해도 서버 설정(utf8mb4)을 씁니다.
 # 아래 계정은 로컬 개발용 테스트 값입니다. 실행 시 DB_PASSWORD=stock_dev 를 함께 넘깁니다.
 services:
   mariadb:
@@ -11,7 +12,7 @@ services:
       MARIADB_PASSWORD: stock_dev
       MARIADB_RANDOM_ROOT_PASSWORD: "1"
       TZ: Asia/Seoul
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+09:00"]
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+09:00", "--skip-character-set-client-handshake"]
     ports:
       - "127.0.0.1:3306:3306"
     volumes:

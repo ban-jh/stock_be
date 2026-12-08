@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 # DPAPI 암호문을 현재 Windows 계정으로 복호화해 Maven/Java 하위 프로세스에만 전달합니다.
 $envFile = Join-Path $PSScriptRoot '.env.properties'
@@ -58,6 +58,8 @@ try {
     $env:TOSS_CLIENT_SECRET = $clientSecret
     if ($null -ne $apiAccessToken) { $env:STOCK_API_ACCESS_TOKEN = $apiAccessToken }
     Push-Location $PSScriptRoot
+    # 서버 로그(UTF-8)의 한글이 깨지지 않도록 콘솔 출력 인코딩을 맞춥니다.
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     & mvn spring-boot:run
 }
 finally {

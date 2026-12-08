@@ -4,7 +4,8 @@
 <!-- HolyLife Maven 프로젝트와 같은 Spring Boot 기반, Java 17을 사용합니다. -->
 <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.0.0</version><relativePath/></parent>
 <groupId>org.shaloman.pj</groupId><artifactId>stock-be</artifactId><version>0.0.1-SNAPSHOT</version><name>stock-be</name>
-<properties><java.version>17</java.version></properties>
+<!-- 소스·리소스·실행·테스트 모두 UTF-8. 한글 Windows의 Java 17 기본 인코딩(MS949)을 쓰지 않도록 고정합니다. -->
+<properties><java.version>17</java.version><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding><argLine>-Dfile.encoding=UTF-8</argLine></properties>
 <dependencies>
 <!-- REST API, JSON 처리, 입력 검증 -->
 <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
@@ -18,5 +19,5 @@
 <!-- 단위 테스트: JUnit 5, Mockito, AssertJ, Spring 테스트 지원 -->
 <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
 </dependencies>
-<build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+<build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><configuration><jvmArguments>-Dfile.encoding=UTF-8</jvmArguments></configuration></plugin></plugins></build>
 </project>

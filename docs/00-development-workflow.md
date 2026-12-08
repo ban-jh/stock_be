@@ -27,6 +27,10 @@ Docker Desktop을 켠 뒤 stock_be 디렉터리에서 `docker compose -f docker-
 
 진행 현황 API는 `docs/03-roadmap.md`를 상대 경로로 읽으므로 서버는 stock_be 디렉터리에서 실행합니다. 다른 위치에서 실행하면 `STOCK_DOCS_ROADMAP_PATH`로 경로를 지정합니다.
 
+### 문자 인코딩과 시간대
+
+모든 계층을 UTF-8로 맞춥니다. 한글 Windows의 Java 17은 기본 인코딩이 MS949이므로 `pom.xml`에서 컴파일·실행(`spring-boot:run`)·테스트 모두 `-Dfile.encoding=UTF-8`로 고정하고, `application.yml`에서 요청·응답과 로그 문자셋을 UTF-8로 지정합니다. DB는 서버·데이터베이스·테이블·연결 모두 `utf8mb4`이며, 개발 DB는 접속 도구가 다른 문자셋을 요청해도 서버 설정을 쓰도록 `--skip-character-set-client-handshake`로 띄웁니다. 텍스트 파일은 `.editorconfig`에 따라 UTF-8로 저장하되, `.ps1`은 Windows PowerShell 5.1이 한글을 바르게 읽도록 BOM이 있는 UTF-8로 저장합니다. 시각은 모두 한국 시간(KST) 기준입니다.
+
 단위 테스트는 `mvn -q test`로 실행하며 DB 없이 돌아갑니다. Mapper SQL은 아직 자동 테스트가 없고 개발용 MariaDB에 서버를 붙여 API 호출로 확인합니다.
 
 ## 3. 권장 구현 순서

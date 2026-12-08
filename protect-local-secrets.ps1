@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 # .env.properties의 앱키/시크릿키를 현재 Windows 계정의 DPAPI로 암호화합니다.
 # 평문 값은 화면이나 출력에 표시하지 않습니다.
