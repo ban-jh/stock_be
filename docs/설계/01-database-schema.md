@@ -5,7 +5,9 @@
 - DBMS: MariaDB / InnoDB / utf8mb4
 - 작성일: 2026-11-25
 
-> 아직 MariaDB에 적용하거나 쿼리로 검증하지 않았습니다. MariaDB 버전을 확정한 뒤 CHECK 제약과 JSON_VALID 지원을 확인해야 합니다. 아래 명세는 현재 DDL 기준입니다.
+> 2026-12-08 Docker 개발용 MariaDB 11.4.14(`docker-compose.dev.yml`)에 적용했습니다. 6개 테이블, CHECK·FK·UNIQUE 제약, 초기 PAPER 설정 행을 확인했고 잘못된 시장 코드 INSERT가 CHECK로 거부되는 것을 확인했습니다. 운영 DB 버전과 마이그레이션 방식은 아직 정하지 않았습니다.
+>
+> 알려진 문제: DB 세션 시간대가 UTC라 `created_at` 등은 UTC로 저장되지만, API는 시간대 없는 `LocalDateTime`으로 반환합니다(반면 `/api/system/health`의 `checkedAt`은 KST). 시간대 표기 방식을 정해야 합니다.
 
 ## 1. 설계 원칙
 
@@ -16,6 +18,8 @@
 - AI 사용량은 일자·제공자별로 기록해 월간 한도를 계산합니다.
 - 시간은 밀리초 정밀도로 기록하며 DDL 세션 시간대를 UTC로 지정합니다.
 - 이 스키마에는 체결·포지션·현금 스냅샷이 없습니다. 해당 모델은 후속 설계에서 추가합니다.
+
+3-1단계 시세·백테스트 테이블 5개는 dbscript/02_schema_market_data.sql에 있으며 명세는 설계/04-backtest.md를 따릅니다. 아래 ERD는 핵심 스키마(01)만 다룹니다.
 
 ## 2. ERD
 

@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock AIM 화면 설계도</title>
+<style>
+:root { font-family: Inter, "Noto Sans KR", "Malgun Gothic", sans-serif; color: #1b2638; background: #f5f7fb;
+  --muted: #6b778c; --line: #e4e9f0; --navy: #17243a; --blue: #496fbd;
+  --up: #d23b3b; --down: #2f62c9; --live: #c73a3a; --ok: #1f8a5b; --warn: #b7791f;
+  --series-1: #6a4ce2; --series-2: #f47230; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button { border: 0; border-radius: 8px; padding: 9px 14px; color: #fff; background: var(--blue); cursor: pointer; font: inherit; font-size: 12px; }
+button.ghost { color: #33425a; background: #eef2f8; }
+button.danger { background: var(--live); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+input, select { width: 100%; padding: 9px 10px; border: 1px solid #d5dce7; border-radius: 8px; font: inherit; font-size: 12px; background: #fff; color: inherit; }
+input:disabled, select:disabled { background: #f2f4f8; color: #98a2b3; }
+label { display: grid; gap: 6px; font-size: 11px; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px 8px; border-bottom: 1px solid #eef1f5; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.demo-banner { position: sticky; top: 0; z-index: 20; padding: 7px 16px; background: #fff7e0; color: #7a5a00; font-size: 12px; text-align: center; border-bottom: 1px solid #f0dfa8; }
+.app-shell { display: flex; min-height: calc(100vh - 32px); }
+.sidebar { width: 230px; flex: 0 0 230px; display: flex; flex-direction: column; padding: 22px 15px; color: #e8eef8; background: var(--navy); }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 26px; }
+.brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: #547bc7; font-weight: 700; }
+.brand strong, .brand small { display: block; } .brand strong { font-size: 14px; } .brand small { margin-top: 3px; color: #9dabc0; font-size: 10px; }
+.nav { display: grid; gap: 4px; }
+.nav button { text-align: left; background: none; color: #bdc8d9; padding: 11px 12px; }
+.nav button:hover, .nav button.active { color: #fff; background: #263751; }
+.nav .group { margin: 16px 12px 6px; color: #7f8da3; font-size: 10px; letter-spacing: .1em; }
+.nav .later { color: #6f7d93; cursor: default; }
+.nav .later:hover { background: none; color: #6f7d93; }
+.sidebar-note { margin-top: auto; padding: 13px; border: 1px solid #34445d; border-radius: 10px; font-size: 11px; color: #aab6c8; line-height: 1.6; }
+.main-column { flex: 1; min-width: 0; }
+.topbar { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-bottom: 1px solid var(--line); background: #fff; flex-wrap: wrap; }
+.eyebrow { margin: 0 0 5px; color: #8592a7; font-size: 9px; font-weight: 700; letter-spacing: .15em; }
+.topbar h1 { margin: 0; font-size: 19px; }
+.mode-switch { display: flex; align-items: center; gap: 10px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 9px; background: #eef2f8; }
+.seg button { background: none; color: #4b5a72; padding: 7px 14px; }
+.seg button.active { background: #fff; color: #17243a; box-shadow: 0 1px 4px #17243a22; font-weight: 700; }
+.seg button.active.live { color: var(--live); }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+.badge.paper { background: #e4f5ec; color: var(--ok); }
+.badge.live { background: #fde8e8; color: var(--live); }
+.badge.gray { background: #eef1f5; color: #5d6a80; }
+.badge.warn { background: #fff3dc; color: var(--warn); }
+body.mode-live .page-content { outline: 3px solid var(--live); outline-offset: -3px; }
+.page-content { max-width: 1320px; margin: auto; padding: 26px 32px 48px; }
+.screen { display: none; gap: 16px; } .screen.active { display: grid; }
+.panel { padding: 20px; border: 1px solid var(--line); border-radius: 13px; background: #fff; box-shadow: 0 4px 18px #1b263806; min-width: 0; }
+.panel h2 { margin: 0 0 4px; font-size: 15px; }
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.muted { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 0; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid-3-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+.metric small { display: block; color: var(--muted); font-size: 11px; }
+.metric strong { display: block; margin: 7px 0 4px; font-size: 19px; font-variant-numeric: tabular-nums; }
+.metric span { font-size: 11px; color: var(--muted); }
+.up { color: var(--up); } .down { color: var(--down); }
+.note { font-size: 11px; color: var(--muted); padding: 10px 12px; background: #f7f9fc; border-radius: 8px; line-height: 1.6; }
+.spec { margin-top: 10px; padding: 10px 12px; border-left: 3px solid #c8d3e6; background: #fafbfd; font-size: 11px; color: #4b5a72; line-height: 1.7; }
+.spec b { color: #1b2638; }
+.table-wrap { overflow-x: auto; }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; margin: 0; font-size: 12px; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font-weight: 600; text-align: right; }
+/* 진행 현황 */
+.progress { height: 8px; border-radius: 99px; background: #edf0f5; overflow: hidden; display: flex; gap: 2px; }
+.progress i { display: block; height: 100%; background: var(--blue); border-radius: 99px; }
+.stage { border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.stage + .stage { margin-top: 8px; }
+.stage summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 70px minmax(0, 1fr) 260px 92px; align-items: center; gap: 14px; padding: 13px 16px; font-size: 13px; }
+.stage summary::-webkit-details-marker { display: none; }
+.stage.current { border-color: var(--blue); box-shadow: 0 0 0 2px #496fbd22; }
+.stage-no { font-weight: 700; color: #4b5a72; }
+.mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 10px; color: var(--muted); }
+.mini div { display: grid; gap: 4px; }
+.stage-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 4px 16px 16px; }
+.stage-body h4 { margin: 8px 0; font-size: 11px; color: var(--muted); }
+.stage-body ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stage-body li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; font-size: 12px; line-height: 1.5; }
+.stage-body li.done { color: #5d6a80; }
+.stage-body li .box { width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; border: 1.5px solid #b8c3d6; display: grid; place-items: center; font-size: 10px; color: #fff; }
+.stage-body li.done .box { background: var(--ok); border-color: var(--ok); }
+.stage-body li .date { color: #98a2b3; font-size: 10px; margin-left: 4px; }
+/* 차트 */
+.chart-wrap { position: relative; }
+.chart-wrap svg { display: block; width: 100%; height: auto; }
+.legend { display: flex; gap: 16px; font-size: 11px; color: #4b5a72; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.tip { position: absolute; pointer-events: none; min-width: 150px; padding: 9px 11px; border-radius: 8px; background: #17243a; color: #fff; font-size: 11px; line-height: 1.7; opacity: 0; transform: translate(-50%, -110%); transition: opacity .1s; }
+.tip .row { display: flex; justify-content: space-between; gap: 14px; }
+.tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+/* 매매 예약 */
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.form-grid .wide { grid-column: span 3; }
+.radio-row { display: flex; gap: 8px; }
+.radio-row label { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #d5dce7; border-radius: 8px; color: #1b2638; font-size: 12px; cursor: pointer; }
+.radio-row label.locked { color: #98a2b3; background: #f5f6f9; cursor: not-allowed; }
+.radio-row input { width: auto; }
+.err { color: var(--live); font-size: 11px; min-height: 14px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.modal-bg { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: #0f1a2c88; }
+.modal-bg.open { display: grid; }
+.modal { width: min(440px, 92vw); padding: 22px; border-radius: 14px; background: #fff; }
+.modal h3 { margin: 0 0 12px; font-size: 16px; }
+.empty { padding: 26px; text-align: center; border: 1px dashed #d8e0ec; border-radius: 10px; color: var(--muted); font-size: 12px; background: #fafbfd; }
+@media (max-width: 980px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-2, .grid-3-1 { grid-template-columns: 1fr; } .stage summary { grid-template-columns: 56px 1fr 80px; } .stage summary .mini { display: none; } .stage-body { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } .form-grid .wide { grid-column: auto; } }
+@media (max-width: 700px) { .app-shell { display: block; } .sidebar { width: 100%; padding: 12px; } .brand { padding-bottom: 10px; } .nav { display: flex; overflow-x: auto; } .nav .group, .sidebar-note { display: none; } .nav button { white-space: nowrap; } .page-content { padding: 16px 12px 32px; } .topbar { padding: 12px 14px; } }
+</style>
+</head>
+<body>
+<div class="demo-banner">화면 설계도입니다. <b>진행 현황의 체크리스트는 실제 로드맵(2026-12-08)</b>이고, <b>자산·손익·종목·거래 숫자는 모두 배치를 보여 주기 위한 예시</b>입니다.</div>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><b class="brand-mark">S</b><div><strong>Stock AIM</strong><small>개인 투자 관리</small></div></div>
+    <nav class="nav" aria-label="주 메뉴">
+      <button data-screen="dashboard" class="active">대시보드</button>
+      <button data-screen="progress">진행 현황</button>
+      <button data-screen="portfolio">투자 현황</button>
+      <button data-screen="orders">매매 예약</button>
+      <button data-screen="backtest">백테스트</button>
+      <div class="group">기존 계획 화면</div>
+      <button class="later" title="이번 설계 범위 아님">투자 전략</button>
+      <button class="later" title="이번 설계 범위 아님">투자 종목</button>
+      <button class="later" title="이번 설계 범위 아님">실행 이력</button>
+      <button class="later" title="이번 설계 범위 아님">시스템 관리</button>
+    </nav>
+    <div class="sidebar-note">실투자(LIVE) 주문은 10단계 전까지 잠겨 있습니다. 조회는 모드 전환으로 볼 수 있습니다.</div>
+  </aside>
+
+  <div class="main-column">
+    <header class="topbar">
+      <div><p class="eyebrow" id="eyebrow">AIM OVERVIEW</p><h1 id="title">대시보드</h1></div>
+      <div class="mode-switch">
+        <span class="muted">보기 모드</span>
+        <div class="seg" role="tablist" aria-label="투자 모드">
+          <button class="active" data-mode="PAPER">모의 PAPER</button>
+          <button data-mode="LIVE">실투자 LIVE</button>
+        </div>
+        <span id="mode-badge" class="badge paper">PAPER</span>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- D1 대시보드 -->
+      <section class="screen active" id="screen-dashboard">
+        <div class="grid-4">
+          <div class="panel metric"><small>총자산</small><strong data-m="equity"></strong><span data-m="principal"></span></div>
+          <div class="panel metric"><small>총손익</small><strong data-m="pnl"></strong><span data-m="pnlPct"></span></div>
+          <div class="panel metric"><small>오늘 손익</small><strong data-m="today"></strong><span>전일 종가 대비</span></div>
+          <div class="panel metric"><small>KOSPI 대비</small><strong data-m="vsKospi"></strong><span>같은 기간 지수 변화율과의 차이</span></div>
+        </div>
+        <div class="grid-3-1">
+          <div class="panel">
+            <div class="panel-head"><div><h2>자산 추이</h2><p class="muted">시작일을 100으로 맞춘 내 자산과 KOSPI</p></div><div class="legend"><span><i style="background:var(--series-1)"></i>내 자산</span><span><i style="background:var(--series-2)"></i>KOSPI</span></div></div>
+            <div class="chart-wrap" data-chart="dash"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h2>운영 상태</h2><p class="muted">자동 실행과 연결 상태</p></div></div>
+            <dl class="kv">
+              <dt>실행 모드</dt><dd id="dash-mode">PAPER</dd>
+              <dt>운용 계획</dt><dd>진행 중 · 2~3거래일 주기</dd>
+              <dt>다음 자동 판단</dt><dd>12월 10일 (수) 장 마감 후</dd>
+              <dt>예약된 수동 주문</dt><dd>2건</dd>
+              <dt>토스 연결</dt><dd><span class="badge paper">연결됨</span></dd>
+              <dt>전체 중지</dt><dd><span class="badge gray">꺼짐</span></dd>
+              <dt>최근 실행</dt><dd>12월 8일 · 완료</dd>
+            </dl>
+            <div class="actions"><button class="danger" onclick="alert('설계도: 확인 창 후 모든 예약 실행·주문을 멈춥니다 (4단계).')">전체 중지</button></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>개발 진행 현황</h2><p class="muted" id="dash-progress-text"></p></div><button class="ghost" data-goto="progress">진행 현황 보기</button></div>
+          <div class="progress" id="dash-progress"></div>
+        </div>
+        <div class="spec"><b>D1 대시보드</b> · 데이터: <code>/api/portfolio/summary?mode=</code>, <code>/api/system/roadmap</code>, <code>/api/system/health</code> · 자산·손익은 5단계(PAPER)/10단계(LIVE) 전에는 빈 상태로 표시</div>
+      </section>
+
+      <!-- D2 진행 현황 -->
+      <section class="screen" id="screen-progress">
+        <div class="grid-4">
+          <div class="panel metric"><small>전체 완료</small><strong id="p-total"></strong><span>검증까지 끝난 항목 기준</span></div>
+          <div class="panel metric"><small>현재 단계</small><strong id="p-current"></strong><span id="p-current-sub"></span></div>
+          <div class="panel metric"><small>설계 완료</small><strong id="p-design"></strong><span>전 단계 합계</span></div>
+          <div class="panel metric"><small>개발·검증 완료</small><strong id="p-dev"></strong><span>전 단계 합계</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>단계별 체크리스트</h2><p class="muted">단계를 누르면 설계·개발·검증 항목이 펼쳐집니다. 체크는 로드맵 문서에서만 바꿉니다(읽기 전용).</p></div><span class="badge gray">원본: docs/03-roadmap.md</span></div>
+          <div id="stage-list"></div>
+        </div>
+        <div class="spec"><b>D2 진행 현황</b> · 데이터: <code>GET /api/system/roadmap</code> (백엔드가 로드맵 Markdown의 체크박스를 읽어 JSON으로 반환) · 모드와 무관 · 지금 바로 구현 가능</div>
+      </section>
+
+      <!-- D3 투자 현황 -->
+      <section class="screen" id="screen-portfolio">
+        <div class="panel" style="padding:12px 16px"><div class="panel-head" style="margin:0;align-items:center"><p class="muted" id="pf-source"></p><div class="seg"><button>1개월</button><button class="active">3개월</button><button>전체</button></div></div></div>
+        <div class="grid-4">
+          <div class="panel metric"><small>총자산</small><strong data-m="equity"></strong><span data-m="principal"></span></div>
+          <div class="panel metric"><small>평가손익</small><strong data-m="unrealized"></strong><span>보유 종목 기준</span></div>
+          <div class="panel metric"><small>실현손익</small><strong data-m="realized"></strong><span>매도 완료분, 비용 차감 후</span></div>
+          <div class="panel metric"><small>수수료·세금</small><strong data-m="costs"></strong><span>기간 합계</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>자산 추이</h2><p class="muted">시작일 = 100. 마우스를 올리면 날짜별 값이 보입니다.</p></div><div class="legend"><span><i style="background:var(--series-1)"></i>내 자산</span><span><i style="background:var(--series-2)"></i>KOSPI</span></div></div>
+          <div class="chart-wrap" data-chart="pf"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>보유 종목</h2><p class="muted">손절가는 매수가 × (1 − 손절 비율)</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>종목</th><th class="num">수량</th><th class="num">평균단가</th><th class="num">현재가</th><th class="num">평가금액</th><th class="num">평가손익</th><th class="num">비중</th><th>매수일</th><th class="num">손절가</th><th>출처</th></tr></thead><tbody id="holdings"></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>거래 내역</h2><p class="muted">사유: 자동 신호 / 보유 기간 만료 / 손절 / 수동 주문</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>날짜</th><th>종목</th><th>구분</th><th class="num">수량</th><th class="num">체결가</th><th class="num">금액</th><th class="num">비용</th><th class="num">실현손익</th><th>사유</th></tr></thead><tbody id="trades"></tbody></table></div>
+        </div>
+        <div class="spec"><b>D3 투자 현황</b> · 데이터: <code>/api/portfolio/summary|holdings|equity|trades?mode=</code> · LIVE는 토스 계좌 잔고 기준이며 "출처"에 시스템 주문과 토스 앱 직접 매매를 구분 · 이익 빨강/손실 파랑, 항상 +/− 부호 표시</div>
+      </section>
+
+      <!-- D4 매매 예약 -->
+      <section class="screen" id="screen-orders">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><div><h2>① 운용 계획</h2><p class="muted">언제부터, 얼마로 자동 매매를 시작할지 정합니다.</p></div><span class="badge paper">진행 중 1건</span></div>
+            <form id="plan-form" class="form-grid" novalidate>
+              <div class="wide"><span class="muted">모드</span><div class="radio-row" style="margin-top:6px"><label><input type="radio" name="plan-mode" value="PAPER" checked> 모의 PAPER</label><label class="locked" title="10단계 전 잠금"><input type="radio" name="plan-mode" value="LIVE" disabled> 실투자 LIVE 🔒</label></div></div>
+              <label class="wide">전략<select name="strategy"><option>CORE v3 · B1 모멘텀 (활성)</option><option>CORE v2 · B1+B2</option></select></label>
+              <label>시작일<input type="date" name="start" required></label>
+              <label>투자금 (원)<input type="text" name="amount" inputmode="numeric" placeholder="예: 10,000,000" required></label>
+              <label>종료일 (선택)<input type="date" name="end"></label>
+              <label>손실 한도 % (선택)<input type="number" name="lossLimit" min="1" max="50" placeholder="예: 15"></label>
+              <div class="wide err" id="plan-err"></div>
+            </form>
+            <div class="actions"><button class="ghost" type="button" onclick="alert('설계도: 진행 중 계획을 중지합니다.')">진행 중 계획 중지</button><button type="button" id="plan-submit">계획 저장</button></div>
+            <p class="note" style="margin-top:12px">모드마다 진행 중 계획은 하나입니다. 시작일은 오늘 이후 거래일만 됩니다. 계획이 시작되면 전략이 2~3거래일마다 판단해 다음 날 시가에 매매합니다.</p>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h2>② 수동 주문 예약</h2><p class="muted">원하는 날짜에 원하는 종목을 원하는 금액만큼.</p></div></div>
+            <form id="order-form" class="form-grid" novalidate>
+              <div class="wide"><span class="muted">모드</span><div class="radio-row" style="margin-top:6px"><label><input type="radio" name="order-mode" value="PAPER" checked> 모의 PAPER</label><label class="locked" title="10단계 전 잠금"><input type="radio" name="order-mode" value="LIVE" disabled> 실투자 LIVE 🔒</label></div></div>
+              <label>날짜<input type="date" name="date" required></label>
+              <label>종목<input type="text" name="symbol" list="symbols" placeholder="종목명 또는 코드" required></label>
+              <label>구분<select name="side"><option value="BUY">매수</option><option value="SELL">매도</option></select></label>
+              <label id="amount-label">매수 금액 (원)<input type="text" name="amount" inputmode="numeric" placeholder="예: 1,000,000" required></label>
+              <label>가격 방식<select name="price" disabled><option>그날 시가</option></select></label>
+              <label>예상 수량<input type="text" name="qty" disabled placeholder="금액 ÷ 기준가, 내림"></label>
+              <div class="wide err" id="order-err"></div>
+            </form>
+            <datalist id="symbols"><option value="예시종목A (000001)"><option value="예시종목B (000002)"><option value="예시종목C (000003)"></datalist>
+            <div class="actions"><button type="button" id="order-submit">예약하기</button></div>
+            <p class="note" style="margin-top:12px">예약일 전까지 취소할 수 있습니다. 수동 주문도 전체 중지·휴장일·투자 한도 검사를 똑같이 거칩니다.</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>예약 목록</h2><p class="muted">예약 → 체결 / 실패(사유) / 취소</p></div><button class="danger" onclick="alert('설계도: 확인 창 후 모든 예약 실행·주문을 멈춥니다 (4단계).')">전체 중지</button></div>
+          <div class="table-wrap"><table><thead><tr><th>예약일</th><th>모드</th><th>종목</th><th>구분</th><th class="num">금액·수량</th><th>상태</th><th>결과</th><th></th></tr></thead><tbody id="requests"></tbody></table></div>
+        </div>
+        <div class="spec"><b>D4 매매 예약</b> · 데이터: <code>/api/investment-plans</code>, <code>/api/order-requests</code> · 제출 전 확인 창 · 멱등 키로 중복 저장 방지 · LIVE는 화면과 서버 양쪽에서 10단계 전 거부 · 입력·저장 6단계, PAPER 체결 5단계</div>
+      </section>
+
+      <!-- D5 백테스트 -->
+      <section class="screen" id="screen-backtest">
+        <div class="panel">
+          <div class="panel-head"><div><h2>백테스트 실행 목록</h2><p class="muted">비용 차감 후 검증 구간에서 KOSPI를 넘어야 PAPER 단계로 진행합니다.</p></div><button onclick="alert('설계도: 전략 버전·기간·비용 설정을 골라 실행합니다.')">새 백테스트</button></div>
+          <div class="table-wrap"><table><thead><tr><th>전략</th><th>구간</th><th>기간</th><th class="num">총수익률</th><th class="num">KOSPI 대비</th><th class="num">최대 낙폭</th><th class="num">거래 수</th><th>판정</th></tr></thead><tbody id="bt-runs"></tbody></table></div>
+        </div>
+        <div class="grid-3-1">
+          <div class="panel">
+            <div class="panel-head"><div><h2>선택한 실행: 자산 곡선</h2><p class="muted">예시 · CORE v3 B1 모멘텀 · 검증 구간</p></div><div class="legend"><span><i style="background:var(--series-1)"></i>전략</span><span><i style="background:var(--series-2)"></i>KOSPI</span></div></div>
+            <div class="chart-wrap" data-chart="bt"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h2>비용 민감도</h2><p class="muted">같은 규칙, 비용만 바꿔 실행</p></div></div>
+            <table><thead><tr><th>비용</th><th class="num">총수익률</th><th class="num">KOSPI 대비</th></tr></thead>
+              <tbody><tr><td>0</td><td class="num up">+31.2%</td><td class="num up">+17.0%p</td></tr><tr><td>기본</td><td class="num up">+18.4%</td><td class="num up">+4.2%p</td></tr><tr><td>2배</td><td class="num up">+6.1%</td><td class="num down">−8.1%p</td></tr></tbody></table>
+            <p class="note" style="margin-top:12px">데이터 한계: 상장폐지 종목 n개는 시세가 없어 제외됨(생존 편향). 결과는 실제보다 좋게 나올 수 있습니다.</p>
+          </div>
+        </div>
+        <div class="spec"><b>D5 백테스트</b> · 데이터: <code>/api/backtests</code>, <code>/api/backtests/{id}</code> · 3-1단계</div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <h3 id="modal-title">내용을 확인해 주세요</h3>
+    <dl class="kv" id="modal-body"></dl>
+    <p class="note" style="margin-top:14px" id="modal-note"></p>
+    <div class="actions"><button class="ghost" id="modal-cancel">돌아가기</button><button id="modal-ok">확인하고 저장</button></div>
+  </div>
+</div>
+
+<script>
+/* 실제 로드맵 (docs/03-roadmap.md, 2026-12-08). 구현에서는 GET /api/system/roadmap 응답으로 대체합니다. */
+const ROADMAP = /*ROADMAP_DATA*/[{"id": "1", "title": "기반 설정과 핵심 DB 스키마", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "MariaDB 접속정보 환경변수화", "done": true, "date": "2026-11-25"}, {"text": "핵심 테이블 6개 설계: 설계/01-database-schema.md", "done": true, "date": "2026-11-25"}, {"text": "스키마 버전 관리(마이그레이션 도구) 방식 결정", "done": false, "date": null}, {"text": "시간대 표기 방식 결정: DB는 UTC 저장인데 API는 시간대 없이 반환, `checkedAt`만 KST", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "dbscript/01_schema_core.sql", "done": true, "date": "2026-11-25"}, {"text": "개발용 Docker MariaDB `docker-compose.dev.yml`", "done": true, "date": "2026-12-08"}]}, {"title": "검증", "kind": "검증", "items": [{"text": "개발 DB 적용, 테이블·CHECK·FK·UNIQUE·초기 PAPER 설정 확인", "done": true, "date": "2026-12-08"}]}]}, {"id": "2", "title": "도메인/DB 접근", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "전략·종목·실행 이력·AI 사용량 API 계약: 설계/02-domain-api.md", "done": true, "date": "2026-11-25"}, {"text": "목록 페이지네이션·정렬·검색 필터", "done": false, "date": null}, {"text": "전략 설정 JSON 스키마별 검증 규칙 (3-1단계에서 `schemaVersion 1` 정의 예정)", "done": false, "date": null}, {"text": "전략 활성 버전 동시 변경 방지 방식 (DB 제약 또는 잠금)", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "전략 버전·종목 등록/조회/상태 변경, 실행 이력 조회, AI 사용량 누적/조회 API", "done": true, "date": "2026-11-25"}, {"text": "개인 Bearer 인증을 `/api/**` 전체로 확대", "done": true, "date": "2026-12-08"}, {"text": "LIVE 전략 버전 활성화 거부 버그 수정", "done": true, "date": "2026-12-08"}, {"text": "서비스 단위 테스트 기반 `spring-boot-starter-test`", "done": true, "date": "2026-12-08"}, {"text": "전략 설정 JSON 검증 구현", "done": false, "date": null}, {"text": "활성 버전 하나만 남도록 보장 구현", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "실제 DB에 붙여 API 28건 호출, 문서 상태 코드와 일치", "done": true, "date": "2026-12-08"}, {"text": "서비스·인증 단위 테스트 18건 통과", "done": true, "date": "2026-12-08"}, {"text": "Mapper SQL 자동 테스트", "done": false, "date": null}]}]}, {"id": "3", "title": "토스증권 연결 (읽기 전용)", "current": false, "sections": [{"title": "사전 준비", "kind": "설계", "items": [{"text": "Open API 신청, 앱키·시크릿키 발급", "done": true, "date": "2026-11-25"}, {"text": "실행 PC 공인 IP 허용 등록", "done": true, "date": "2026-11-25"}, {"text": "비밀값 로컬 전달 방식: DPAPI 암호화 + run-local.ps1", "done": true, "date": "2026-11-25"}, {"text": "약관(개인 매매 목적, 제3자 제공 금지) 확인 결과 기록", "done": false, "date": null}, {"text": "한국 ETF 심볼의 시세·캔들 조회 가능 여부 확인", "done": false, "date": null}, {"text": "요금·시세 조건 확인 결과와 확인 일자 기록", "done": false, "date": null}]}, {"title": "설계", "kind": "설계", "items": [{"text": "OAuth·시세·계좌 어댑터, 오류 처리, 보안 경계: 설계/03-toss-api.md", "done": true, "date": "2026-11-25"}]}, {"title": "개발", "kind": "개발", "items": [{"text": "OAuth 토큰 발급과 만료 전 캐시", "done": true, "date": "2026-11-25"}, {"text": "현재가·계좌 목록·보유 조회 API와 내부 DTO, 계좌번호 마스킹", "done": true, "date": "2026-11-25"}, {"text": "요청 간격 조절, 429·Retry-After 전달", "done": true, "date": "2026-11-25"}, {"text": "토스 비활성·키 미설정 시 503 `TOSS_NOT_CONFIGURED`", "done": true, "date": "2026-12-08"}, {"text": "개인 Bearer 인증", "done": true, "date": "2026-11-25"}, {"text": "보유 항목 DTO (계좌에 보유 종목이 생긴 뒤 실제 필드 확인)", "done": false, "date": null}, {"text": "종목 목록·캔들·지수 캔들 어댑터 → 3-1단계 개발 첫 항목으로 진행", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "실제 현재가 2건·계좌 1건·보유 조회 성공, 무인증 401", "done": true, "date": "2026-11-25"}, {"text": "토스 어댑터 단위 테스트 (응답 변환, 오류 매핑)", "done": false, "date": null}]}]}, {"id": "3-1", "title": "전략·과거 데이터·백테스트", "current": true, "sections": [{"title": "설계는 설계/04-backtest.md. 판정 기준: 검증 구간에서 비용 차감 후 같은 기간 KOSPI 보유보다 나아야 5단계 이후로 진행합니다.", "kind": "설계", "items": []}, {"title": "결정·설계", "kind": "설계", "items": [{"text": "시장·주기·규칙 선택: 한국, 2~3거래일, U1·U2·U4 / B1·B2·B4 / S1·S3 / M2", "done": true, "date": "2026-12-08"}, {"text": "설계 초안 설계/04-backtest.md", "done": true, "date": "2026-12-08"}, {"text": "테이블 DDL dbscript/02_schema_market_data.sql, 개발 DB 적용", "done": true, "date": "2026-12-08"}, {"text": "사용자 설계 검토 완료", "done": false, "date": null}, {"text": "실제 수수료·증권거래세율 확인 (확인 일자와 함께 기록)", "done": false, "date": null}, {"text": "관리종목 정보 출처 결정", "done": false, "date": null}, {"text": "상장폐지 종목 데이터 보완 여부 결정", "done": false, "date": null}, {"text": "백테스트 실행 방식: 동기 API / 비동기 작업", "done": false, "date": null}, {"text": "파라미터 탐색 범위와 최대 조합 수", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "토스 종목 목록(`/stocks/all`, `/stocks`)·캔들(`/candles`)·지수 캔들 어댑터", "done": false, "date": null}, {"text": "종목 마스터 수집 → `aim_stock_master`", "done": false, "date": null}, {"text": "KOSPI·KOSDAQ 지수 일봉 수집", "done": false, "date": null}, {"text": "종목 일봉 최초 전체 수집, 매일 증분, 수정주가 변경 시 재수집", "done": false, "date": null}, {"text": "일봉을 최대 몇 년치 받을 수 있는지 확인하고 설계 문서에 기록", "done": false, "date": null}, {"text": "엔진 핵심: `MarketDataView`, `Portfolio`, `FillModel`, `CostModel`", "done": false, "date": null}, {"text": "`UniverseSelector`: U1 거래대금, U2 변동성 상위, U4 제외 규칙", "done": false, "date": null}, {"text": "`EntrySignal`: B1 모멘텀, B2 돌파, B4 RSI 과매도, B1+B2 결합", "done": false, "date": null}, {"text": "`ExitRule`: S3 손절 우선, S1 보유 기간", "done": false, "date": null}, {"text": "`PositionSizer`: M2 변동성 반비례, 종목 수·비중 상한, 최소 현금", "done": false, "date": null}, {"text": "전략 설정 `schemaVersion 1` 검증", "done": false, "date": null}, {"text": "결과 저장(`aim_backtest_run/trade/equity`)과 지표 계산, KOSPI 비교", "done": false, "date": null}, {"text": "백테스트 API `POST /api/backtests`, `GET /api/backtests/{id}`", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "엔진 단위 테스트: 미래 데이터 차단, 갭 하락 손절 체결, 비용 계산, 정수 주식 수", "done": false, "date": null}, {"text": "비용 0 / 기본 / 2배 민감도 실행", "done": false, "date": null}, {"text": "B1, B2, B4, B1+B2 각각 실행해 비교", "done": false, "date": null}, {"text": "앞 70% 구간으로 파라미터 결정", "done": false, "date": null}, {"text": "뒤 30% 구간 검증 1회", "done": false, "date": null}, {"text": "판정: 비용 차감 후 KOSPI 보유 초과 여부 기록 (생존 편향 종목 수 함께 표시)", "done": false, "date": null}]}]}, {"id": "4", "title": "위험 제한/중지", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "전체 중지 스위치 (저장 위치, 누가 켜고 끄는지)", "done": false, "date": null}, {"text": "장 운영 시간·휴장일 데이터 출처", "done": false, "date": null}, {"text": "시세 신선도 기준 (몇 분 이상 오래되면 중단)", "done": false, "date": null}, {"text": "AI 월간 한도 검사 위치와 초과 시 동작", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "PAPER 모드 고정 검사", "done": false, "date": null}, {"text": "전체 중지 검사", "done": false, "date": null}, {"text": "장 시간·시세 신선도 검사", "done": false, "date": null}, {"text": "AI 한도 검사 (공급자 호출 전 강제)", "done": false, "date": null}, {"text": "전체 중지 API `POST /api/system/kill-switch`와 화면 버튼", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "각 중단 조건별 단위 테스트", "done": false, "date": null}, {"text": "중단 사유가 실행 이력에 남는지 확인", "done": false, "date": null}]}]}, {"id": "5", "title": "PAPER 주문 엔진", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "주문 상태 코드, 체결·부분 체결 테이블", "done": false, "date": null}, {"text": "포트폴리오 스냅샷 (현금·보유·평균단가)", "done": false, "date": null}, {"text": "판단 근거 저장 형식 (사용한 시세·시각·전략 버전)", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "3-1단계 엔진(`EntrySignal`·`ExitRule`·`PositionSizer`·`FillModel`·`CostModel`)을 재사용한 PAPER 체결", "done": false, "date": null}, {"text": "잔고·손익 계산", "done": false, "date": null}, {"text": "주문·체결·근거 저장", "done": false, "date": null}, {"text": "포트폴리오 조회 API `/api/portfolio/summary|holdings|equity|trades?mode=` (화면 D1·D3)", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "같은 데이터로 백테스트와 PAPER 결과가 일치하는지 확인", "done": false, "date": null}, {"text": "단위 테스트", "done": false, "date": null}]}]}, {"id": "6", "title": "예약·수동 실행", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "멱등 키 생성 규칙과 보존 기간", "done": false, "date": null}, {"text": "실행 잠금 방식", "done": false, "date": null}, {"text": "예약 시각 (2~3거래일 주기, 장 마감 후 판단·다음 날 시가 주문)", "done": false, "date": null}, {"text": "운용 계획·수동 주문 예약 테이블 `aim_investment_plan`, `aim_order_request` DDL (설계/05-web-screens.md 6절)", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "실행 생성·상태 전이 API", "done": false, "date": null}, {"text": "스케줄러와 수동 실행 버튼이 같은 유스케이스 사용", "done": false, "date": null}, {"text": "토스 429·장애가 이어지면 자동 실행 중지", "done": false, "date": null}, {"text": "실행 이력 저장", "done": false, "date": null}, {"text": "운용 계획 API: 시작일·투자금·종료일·손실 한도, 모드당 진행 계획 1개 (화면 D4 ①)", "done": false, "date": null}, {"text": "수동 주문 예약 API: 날짜·종목·금액, 멱등 키, 예약일 전 취소 (화면 D4 ②)", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "같은 실행 두 번 요청 시 한 번만 처리", "done": false, "date": null}, {"text": "휴장일·과거 날짜 예약 거부, 0주 주문 실패 기록", "done": false, "date": null}, {"text": "동시 실행 차단 테스트", "done": false, "date": null}]}]}, {"id": "7", "title": "프론트 연동", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "웹 화면 설계 초안과 HTML 화면 설계도: 대시보드·진행 현황·투자 현황·매매 예약·백테스트", "done": true, "date": "2026-12-08"}, {"text": "사용자 화면 설계 검토", "done": false, "date": null}, {"text": "브라우저에서 Bearer 토큰을 다루는 방식", "done": false, "date": null}, {"text": "화면의 시각 표기 (1단계 시간대 결정 반영)", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "D2 진행 현황 화면과 `GET /api/system/roadmap` (로드맵 문서만 있으면 되므로 다른 단계와 상관없이 먼저 만들 수 있음)", "done": false, "date": null}, {"text": "D1 대시보드를 실제 데이터로 연결", "done": false, "date": null}, {"text": "D3 투자 현황 PAPER 탭", "done": false, "date": null}, {"text": "D3 투자 현황 LIVE 탭 (토스 계좌 잔고 조회, 토스 앱 직접 매매 구분)", "done": false, "date": null}, {"text": "D4 매매 예약 화면 (운용 계획·수동 주문 예약·확인 창·예약 목록)", "done": false, "date": null}, {"text": "D5 백테스트 결과 화면 (자산 곡선, KOSPI 비교, 비용 민감도)", "done": false, "date": null}, {"text": "전략·종목·실행 이력 화면", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "브라우저에서 주요 흐름 확인", "done": false, "date": null}, {"text": "LIVE 주문 입력이 화면과 서버 양쪽에서 거부되는지 확인", "done": false, "date": null}]}]}, {"id": "8", "title": "AI 분석과 전략 개선 제안", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "AI가 판단할 대상 정의 (규칙 전략 대비 무엇을 더하는지)", "done": false, "date": null}, {"text": "AI 공급자 선택", "done": false, "date": null}, {"text": "비용 통화와 월간 집계 기준", "done": false, "date": null}, {"text": "AI 제안의 사용자 승인 절차", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "AI 호출과 사용량 자동 누적", "done": false, "date": null}, {"text": "호출 전 한도 강제", "done": false, "date": null}, {"text": "승인 전에는 활성 전략 미변경", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "AI 사용 전략과 규칙 전략의 백테스트 비교", "done": false, "date": null}]}]}, {"id": "9", "title": "PAPER 운영 검증과 안정화", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "운영 서버와 고정 공인 IP", "done": false, "date": null}, {"text": "운영 환경 비밀값 주입 방식", "done": false, "date": null}, {"text": "알림 방법", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "알림", "done": false, "date": null}, {"text": "장애 복구 (재시작 후 미완료 실행 처리)", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "일정 기간 PAPER 운영 결과를 백테스트 기대치와 비교", "done": false, "date": null}, {"text": "데이터 지연·중복 실행 사례 점검", "done": false, "date": null}]}]}, {"id": "10", "title": "실계좌 주문", "current": false, "sections": [{"title": "설계", "kind": "설계", "items": [{"text": "실계좌 주문 별도 설계와 검토", "done": false, "date": null}, {"text": "투입 금액 상한과 시작 금액", "done": false, "date": null}]}, {"title": "개발", "kind": "개발", "items": [{"text": "토스 주문 권한 활성화와 주문 어댑터 (PAPER 경로와 분리, 기본 비활성)", "done": false, "date": null}, {"text": "실주문 전용 안전장치", "done": false, "date": null}, {"text": "화면·서버의 LIVE 주문 잠금 해제 (별도 활성화 설정이 켜진 경우만)", "done": false, "date": null}]}, {"title": "검증", "kind": "검증", "items": [{"text": "소액 실주문으로 체결·기록 확인", "done": false, "date": null}]}]}];
+
+/* ---------- 예시 데이터 (화면 배치용, 실제 아님) ---------- */
+const won = n => (n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('ko-KR') + '원';
+const signed = (n, unit = '원') => (n > 0 ? '+' : n < 0 ? '−' : '') + (unit === '원' ? Math.abs(Math.round(n)).toLocaleString('ko-KR') + '원' : Math.abs(n).toFixed(2) + unit);
+const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function series(seed, n, drift, vol) { const r = rng(seed); let v = 100; const out = [100]; for (let i = 1; i < n; i++) { v *= 1 + drift + (r() - .5) * vol; out.push(v); } return out; }
+function tradingDays(n, end = new Date(2026, 11, 8)) { const out = []; const d = new Date(end); while (out.length < n) { const w = d.getDay(); if (w && w < 6) out.unshift(new Date(d)); d.setDate(d.getDate() - 1); } return out; }
+const DAYS = tradingDays(62);
+const DATA = {
+  PAPER: { principal: 10000000, mine: series(7, 62, .0016, .03), kospi: series(11, 62, .0006, .016), unrealized: 214300, realized: 318900, costs: 41260, today: 52300 },
+  LIVE:  { principal: 3000000,  mine: series(5, 62, .0004, .026), kospi: series(11, 62, .0006, .016), unrealized: -38400, realized: 12100, costs: 9830, today: -7200 },
+};
+const HOLDINGS = {
+  PAPER: [['예시종목A', 120, 18350, 19420, '12/04', 16700, '시스템'], ['예시종목B', 45, 52100, 50400, '12/04', 47400, '시스템'], ['예시종목C', 300, 7420, 7980, '12/08', 6750, '수동 예약']],
+  LIVE:  [['예시종목D', 30, 41200, 39850, '12/02', 37500, '시스템'], ['예시종목E', 10, 88000, 89300, '11/28', 80100, '토스 앱 직접']],
+};
+const TRADES = {
+  PAPER: [['12/08', '예시종목C', '매수', 300, 7420, 0, '수동 주문'], ['12/08', '예시종목F', '매도', 80, 25300, 118400, '보유 기간 만료'], ['12/05', '예시종목G', '매도', 60, 14150, -96600, '손절'], ['12/04', '예시종목A', '매수', 120, 18350, 0, '자동 신호'], ['12/04', '예시종목B', '매수', 45, 52100, 0, '자동 신호']],
+  LIVE:  [['12/02', '예시종목D', '매수', 30, 41200, 0, '자동 신호'], ['11/28', '예시종목E', '매수', 10, 88000, 0, '토스 앱 직접']],
+};
+const REQUESTS = [
+  ['12/10 (수)', 'PAPER', '예시종목B', '매수', '1,000,000원', 'SCHEDULED', '—'],
+  ['12/12 (금)', 'PAPER', '예시종목A', '매도', '전량', 'SCHEDULED', '—'],
+  ['12/08 (월)', 'PAPER', '예시종목C', '매수', '2,250,000원', 'EXECUTED', '300주 · 7,420원'],
+  ['12/03 (수)', 'PAPER', '예시종목H', '매수', '50,000원', 'FAILED', '기준가가 금액보다 커 0주'],
+  ['12/01 (월)', 'PAPER', '예시종목I', '매수', '500,000원', 'CANCELLED', '사용자 취소'],
+];
+const BT_RUNS = [
+  ['CORE v3 · B1 모멘텀', '검증 30%', '2025.03–2026.11', 18.4, 4.2, -14.8, 212, 'PASS'],
+  ['CORE v3 · B1 모멘텀', '조정 70%', '2021.01–2025.02', 41.7, 12.9, -22.3, 498, '—'],
+  ['CORE v2 · B1+B2', '검증 30%', '2025.03–2026.11', 6.0, -8.2, -19.6, 131, 'FAIL'],
+  ['CORE v4 · B4 과매도', '검증 30%', '2025.03–2026.11', -3.1, -17.3, -27.5, 266, 'FAIL'],
+];
+
+/* ---------- 상태 ---------- */
+let mode = 'PAPER';
+const titles = { dashboard: ['AIM OVERVIEW', '대시보드'], progress: ['DEVELOPMENT PROGRESS', '진행 현황'], portfolio: ['PORTFOLIO', '투자 현황'], orders: ['ORDER PLANNING', '매매 예약'], backtest: ['BACKTEST', '백테스트'] };
+
+function show(screen) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + screen));
+  document.querySelectorAll('.nav button[data-screen]').forEach(b => b.classList.toggle('active', b.dataset.screen === screen));
+  document.getElementById('eyebrow').textContent = titles[screen][0];
+  document.getElementById('title').textContent = titles[screen][1];
+  renderCharts();
+}
+document.querySelectorAll('[data-screen]').forEach(b => b.addEventListener('click', () => show(b.dataset.screen)));
+document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => show(b.dataset.goto)));
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; renderMode(); }));
+
+function renderMode() {
+  document.querySelectorAll('[data-mode]').forEach(b => { b.classList.toggle('active', b.dataset.mode === mode); b.classList.toggle('live', b.dataset.mode === 'LIVE'); });
+  document.body.classList.toggle('mode-live', mode === 'LIVE');
+  const badge = document.getElementById('mode-badge');
+  badge.className = 'badge ' + (mode === 'LIVE' ? 'live' : 'paper');
+  badge.textContent = mode === 'LIVE' ? 'LIVE · 실투자' : 'PAPER · 모의';
+  document.getElementById('dash-mode').textContent = mode;
+  const d = DATA[mode];
+  const equity = d.principal * d.mine[d.mine.length - 1] / 100;
+  const pnl = equity - d.principal, pnlPct = pnl / d.principal * 100;
+  const kospiPct = d.kospi[d.kospi.length - 1] - 100;
+  const set = (k, html) => document.querySelectorAll(`[data-m="${k}"]`).forEach(e => e.innerHTML = html);
+  set('equity', won(equity));
+  set('principal', '투입 원금 ' + won(d.principal));
+  set('pnl', `<span class="${cls(pnl)}">${signed(pnl)}</span>`);
+  set('pnlPct', `<span class="${cls(pnl)}">${signed(pnlPct, '%')}</span> · 원금 대비`);
+  set('today', `<span class="${cls(d.today)}">${signed(d.today)}</span>`);
+  set('vsKospi', `<span class="${cls(pnlPct - kospiPct)}">${signed(pnlPct - kospiPct, '%p')}</span>`);
+  set('unrealized', `<span class="${cls(d.unrealized)}">${signed(d.unrealized)}</span>`);
+  set('realized', `<span class="${cls(d.realized)}">${signed(d.realized)}</span>`);
+  set('costs', won(d.costs));
+  document.getElementById('pf-source').innerHTML = mode === 'LIVE'
+    ? '<span class="badge live">LIVE</span> 토스 계좌 잔고 기준 · 시스템 주문과 토스 앱 직접 매매를 "출처"로 구분'
+    : '<span class="badge paper">PAPER</span> 가상 계좌 · 시스템이 기록한 가상 체결 기준';
+  const total = HOLDINGS[mode].reduce((s, h) => s + h[1] * h[3], 0);
+  document.getElementById('holdings').innerHTML = HOLDINGS[mode].map(([n, q, avg, cur, dt, stop, src]) => {
+    const val = q * cur, p = (cur - avg) * q, pp = (cur / avg - 1) * 100;
+    return `<tr><td>${n}</td><td class="num">${q}</td><td class="num">${avg.toLocaleString()}</td><td class="num">${cur.toLocaleString()}</td><td class="num">${won(val)}</td><td class="num ${cls(p)}">${signed(p)} (${signed(pp, '%')})</td><td class="num">${(val / total * 100).toFixed(1)}%</td><td>${dt}</td><td class="num">${stop.toLocaleString()}</td><td><span class="badge ${src === '토스 앱 직접' ? 'warn' : 'gray'}">${src}</span></td></tr>`;
+  }).join('');
+  document.getElementById('trades').innerHTML = TRADES[mode].map(([dt, n, side, q, px, pl, why]) => {
+    const amt = q * px, cost = Math.round(amt * (side === '매도' ? .0023 : .00015));
+    return `<tr><td>${dt}</td><td>${n}</td><td>${side}</td><td class="num">${q}</td><td class="num">${px.toLocaleString()}</td><td class="num">${won(amt)}</td><td class="num">${won(cost)}</td><td class="num ${cls(pl)}">${pl ? signed(pl) : '—'}</td><td>${why}</td></tr>`;
+  }).join('');
+  renderCharts();
+}
+
+/* ---------- 차트: 선 2개, 축 하나, 십자선 + 툴팁 ---------- */
+function lineChart(el, a, b, labels) {
+  const W = 760, H = 250, L = 44, R = 104, T = 14, B = 28;
+  const all = a.concat(b), min = Math.floor(Math.min(...all) / 5) * 5, max = Math.ceil(Math.max(...all) / 5) * 5;
+  const x = i => L + i * (W - L - R) / (a.length - 1), y = v => T + (max - v) * (H - T - B) / (max - min);
+  const path = s => s.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  let grid = '';
+  for (let v = min; v <= max; v += 5) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 100 ? '#c9d2df' : '#eef1f5'}" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#6b778c">${v}</text>`;
+  const ticks = [0, Math.floor(a.length / 2), a.length - 1].map(i => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#6b778c">${labels[i].getMonth() + 1}/${labels[i].getDate()}</text>`).join('');
+  const last = a.length - 1;
+  // 끝 라벨 두 개가 겹치지 않도록 최소 14px 간격을 둡니다.
+  let ya = y(a[last]) + 4, yb = y(b[last]) + 4;
+  if (Math.abs(ya - yb) < 14) { const mid = (ya + yb) / 2, up = ya <= yb; ya = mid + (up ? -7 : 7); yb = mid + (up ? 7 : -7); }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="자산 추이 차트: 내 자산 ${a[last].toFixed(1)}, KOSPI ${b[last].toFixed(1)} (시작 100)">
+    ${grid}${ticks}
+    <path d="${path(b)}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${path(a)}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>
+    <text x="${x(last) + 8}" y="${ya}" font-size="11" fill="#1b2638">내 자산 ${a[last].toFixed(1)}</text>
+    <text x="${x(last) + 8}" y="${yb}" font-size="11" fill="#1b2638">KOSPI ${b[last].toFixed(1)}</text>
+    <line class="cross" y1="${T}" y2="${H - B}" stroke="#8592a7" stroke-width="1" opacity="0"/>
+    <circle class="da" r="4.5" fill="var(--series-1)" stroke="#fff" stroke-width="2" opacity="0"/>
+    <circle class="db" r="4.5" fill="var(--series-2)" stroke="#fff" stroke-width="2" opacity="0"/>
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>
+  </svg><div class="tip"></div>`;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip');
+  const cross = svg.querySelector('.cross'), da = svg.querySelector('.da'), db = svg.querySelector('.db');
+  svg.addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(a.length - 1, Math.round((px - L) / (W - L - R) * (a.length - 1))));
+    [cross, da, db].forEach(n => n.setAttribute('opacity', 1));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i));
+    da.setAttribute('cx', x(i)); da.setAttribute('cy', y(a[i])); db.setAttribute('cx', x(i)); db.setAttribute('cy', y(b[i]));
+    const d = labels[i];
+    tip.innerHTML = `<b>${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}</b><div class="row"><span><i style="background:var(--series-1)"></i>내 자산</span><b>${a[i].toFixed(1)}</b></div><div class="row"><span><i style="background:var(--series-2)"></i>KOSPI</span><b>${b[i].toFixed(1)}</b></div>`;
+    tip.style.left = (x(i) / W * r.width) + 'px'; tip.style.top = (Math.min(y(a[i]), y(b[i])) / H * r.height) + 'px'; tip.style.opacity = 1;
+  });
+  svg.addEventListener('mouseleave', () => { [cross, da, db].forEach(n => n.setAttribute('opacity', 0)); tip.style.opacity = 0; });
+}
+function renderCharts() {
+  document.querySelectorAll('.screen.active [data-chart]').forEach(el => {
+    if (el.dataset.chart === 'bt') lineChart(el, series(3, 62, .0028, .032), series(11, 62, .0006, .016), DAYS);
+    else lineChart(el, DATA[mode].mine, DATA[mode].kospi, DAYS);
+  });
+}
+
+/* ---------- 진행 현황 (실제 로드맵) ---------- */
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+function renderProgress() {
+  let done = 0, total = 0, dd = 0, dt = 0, vd = 0, vt = 0, current = null;
+  const html = ROADMAP.map(st => {
+    const c = {};
+    st.sections.forEach(s => { const k = s.kind; c[k] = c[k] || [0, 0]; s.items.forEach(it => { c[k][1]++; if (it.done) c[k][0]++; }); });
+    const sum = Object.values(c).reduce((a, v) => [a[0] + v[0], a[1] + v[1]], [0, 0]);
+    done += sum[0]; total += sum[1];
+    dd += (c['설계'] || [0])[0]; dt += (c['설계'] || [0, 0])[1];
+    ['개발', '검증'].forEach(k => { vd += (c[k] || [0])[0]; vt += (c[k] || [0, 0])[1]; });
+    const isCur = st.current; if (isCur) current = st;
+    const pct = sum[1] ? Math.round(sum[0] / sum[1] * 100) : 0;
+    const status = pct === 100 ? '<span class="badge paper">완료</span>' : isCur ? '<span class="badge warn">진행 중</span>' : sum[0] ? '<span class="badge gray">일부 완료</span>' : '<span class="badge gray">미착수</span>';
+    const mini = ['설계', '개발', '검증'].map(k => { const v = c[k] || [0, 0]; return `<div>${k} ${v[0]}/${v[1]}<div class="progress"><i style="width:${v[1] ? v[0] / v[1] * 100 : 0}%"></i></div></div>`; }).join('');
+    const body = st.sections.map(s => `<div><h4>${s.title}</h4><ul>${s.items.map(it => `<li class="${it.done ? 'done' : ''}"><span class="box">${it.done ? '✓' : ''}</span><span>${fmt(it.text)}${it.date ? `<span class="date">${it.date}</span>` : ''}</span></li>`).join('')}</ul></div>`).join('');
+    return `<details class="stage ${isCur ? 'current' : ''}" ${isCur ? 'open' : ''}><summary><span class="stage-no">${st.id}단계</span><span>${st.title}</span><span class="mini">${mini}</span>${status}</summary><div class="stage-body">${body}</div></details>`;
+  }).join('');
+  document.getElementById('stage-list').innerHTML = html;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('p-total').textContent = `${pct}% (${done}/${total})`;
+  document.getElementById('p-current').textContent = current ? current.id + '단계' : '—';
+  document.getElementById('p-current-sub').textContent = current ? current.title : '';
+  document.getElementById('p-design').textContent = `${dd}/${dt}`;
+  document.getElementById('p-dev').textContent = `${vd}/${vt}`;
+  document.getElementById('dash-progress-text').textContent = `전체 ${pct}% 완료 · 현재 ${current ? current.id + '단계 ' + current.title : '—'}`;
+  document.getElementById('dash-progress').innerHTML = ROADMAP.map(st => {
+    let d = 0, t = 0; st.sections.forEach(s => s.items.forEach(it => { t++; if (it.done) d++; }));
+    return `<i title="${st.id}단계 ${d}/${t}" style="flex:${t};background:linear-gradient(90deg,var(--blue) ${t ? d / t * 100 : 0}%,#dfe5ee 0)"></i>`;
+  }).join('');
+}
+
+/* ---------- 매매 예약 폼 ---------- */
+const STATUS = { SCHEDULED: ['예약', 'gray'], EXECUTED: ['체결', 'paper'], FAILED: ['실패', 'live'], CANCELLED: ['취소', 'gray'] };
+function renderRequests() {
+  document.getElementById('requests').innerHTML = REQUESTS.map((r, i) => `<tr><td>${r[0]}</td><td><span class="badge paper">${r[1]}</span></td><td>${r[2]}</td><td>${r[3]}</td><td class="num">${r[4]}</td><td><span class="badge ${STATUS[r[5]][1]}">${STATUS[r[5]][0]}</span></td><td class="muted">${r[6]}</td><td>${r[5] === 'SCHEDULED' ? `<button class="ghost" data-cancel="${i}">취소</button>` : ''}</td></tr>`).join('');
+  document.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', () => { const r = REQUESTS[+b.dataset.cancel]; r[5] = 'CANCELLED'; r[6] = '사용자 취소'; renderRequests(); }));
+}
+const today = new Date(2026, 11, 8);
+const iso = d => d.toISOString().slice(0, 10);
+const parseWon = s => Number(String(s).replace(/[^\d]/g, ''));
+function checkTradingDay(v) {
+  if (!v) return '날짜를 입력하세요.';
+  const d = new Date(v + 'T00:00:00');
+  if (d <= today) return '오늘 이후의 날짜만 예약할 수 있습니다.';
+  if (d.getDay() === 0 || d.getDay() === 6) return '주말은 거래일이 아닙니다. (휴장일 달력은 서버가 검사)';
+  return '';
+}
+document.querySelectorAll('input[name="amount"]').forEach(inp => inp.addEventListener('input', () => {
+  const n = parseWon(inp.value); inp.value = n ? n.toLocaleString('ko-KR') : '';
+  if (inp.form.id === 'order-form') inp.form.qty.value = n ? Math.floor(n / 18350) + '주 (기준가 18,350원 예시)' : '';
+}));
+const orderForm = document.getElementById('order-form');
+orderForm.side.addEventListener('change', () => {
+  const sell = orderForm.side.value === 'SELL';
+  document.getElementById('amount-label').firstChild.textContent = sell ? '매도 수량 (주, 비우면 전량)' : '매수 금액 (원)';
+  orderForm.amount.placeholder = sell ? '예: 50 / 비우면 전량' : '예: 1,000,000';
+  orderForm.qty.value = '';
+});
+let pending = null;
+function confirmModal(rows, note, onOk) {
+  document.getElementById('modal-body').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  document.getElementById('modal-note').textContent = note;
+  pending = onOk; document.getElementById('modal').classList.add('open');
+}
+document.getElementById('modal-cancel').onclick = () => document.getElementById('modal').classList.remove('open');
+document.getElementById('modal-ok').onclick = () => { document.getElementById('modal').classList.remove('open'); pending && pending(); };
+document.getElementById('plan-submit').onclick = () => {
+  const f = document.getElementById('plan-form'), err = document.getElementById('plan-err');
+  const amt = parseWon(f.amount.value);
+  err.textContent = checkTradingDay(f.start.value) || (!amt ? '투자금을 입력하세요.' : amt < 1000000 ? '투자금은 최소 1,000,000원입니다. (예시 한도)' : '') || (f.end.value && f.end.value <= f.start.value ? '종료일은 시작일보다 뒤여야 합니다.' : '');
+  if (err.textContent) return;
+  confirmModal([['모드', 'PAPER (모의)'], ['전략', f.strategy.value], ['시작일', f.start.value], ['투자금', won(amt)], ['종료일', f.end.value || '중지할 때까지'], ['손실 한도', f.lossLimit.value ? '−' + f.lossLimit.value + '%' : '없음']],
+    '이미 진행 중인 PAPER 계획이 있으면 먼저 중지해야 저장됩니다.', () => alert('설계도: POST /api/investment-plans'));
+};
+document.getElementById('order-submit').onclick = () => {
+  const f = orderForm, err = document.getElementById('order-err'), sell = f.side.value === 'SELL';
+  const amt = parseWon(f.amount.value);
+  err.textContent = checkTradingDay(f.date.value) || (!f.symbol.value ? '종목을 선택하세요.' : '') || (!sell && !amt ? '매수 금액을 입력하세요.' : '');
+  if (err.textContent) return;
+  confirmModal([['모드', 'PAPER (모의)'], ['날짜', f.date.value + ' · 그날 시가'], ['종목', f.symbol.value], ['구분', sell ? '매도' : '매수'], [sell ? '수량' : '금액', sell ? (amt ? amt + '주' : '전량') : won(amt)], ['예상 수량', sell ? '—' : (f.qty.value || '—')]],
+    '체결 수량은 그날 시가로 다시 계산합니다. 0주가 되면 실패로 기록됩니다.', () => {
+      REQUESTS.unshift([f.date.value, 'PAPER', f.symbol.value, sell ? '매도' : '매수', sell ? (amt ? amt + '주' : '전량') : won(amt), 'SCHEDULED', '—']);
+      renderRequests(); f.reset();
+    });
+};
+const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+document.querySelectorAll('input[type="date"]').forEach(i => i.min = iso(tomorrow));
+
+/* ---------- 백테스트 목록 ---------- */
+document.getElementById('bt-runs').innerHTML = BT_RUNS.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="num ${cls(r[3])}">${signed(r[3], '%')}</td><td class="num ${cls(r[4])}">${signed(r[4], '%p')}</td><td class="num down">${signed(r[5], '%')}</td><td class="num">${r[6]}</td><td>${r[7] === 'PASS' ? '<span class="badge paper">통과</span>' : r[7] === 'FAIL' ? '<span class="badge live">미달</span>' : '<span class="badge gray">조정용</span>'}</td></tr>`).join('');
+
+renderProgress(); renderRequests(); renderMode();
+</script>
+</body>
+</html>

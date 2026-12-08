@@ -1,4 +1,4 @@
-package org.shaloman.pj.market.toss.config;
+package org.shaloman.pj.config;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -10,12 +10,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/** 토스 조회 경로를 개인용 백엔드 접근 토큰으로 보호합니다. 토큰은 URL이나 로그에 기록하지 않습니다. */
+/**
+ * 백엔드 API 전체를 개인용 접근 토큰으로 보호합니다. 토큰은 URL이나 로그에 기록하지 않습니다.
+ * 토큰이 설정되지 않았으면 모든 보호 경로를 503으로 막습니다(fail-closed).
+ */
 @Component
-public class TossApiAccessInterceptor implements HandlerInterceptor {
+public class ApiAccessInterceptor implements HandlerInterceptor {
     private final String configuredToken;
 
-    public TossApiAccessInterceptor(@Value("${stock.api.access-token:}") String configuredToken) {
+    public ApiAccessInterceptor(@Value("${stock.api.access-token:}") String configuredToken) {
         this.configuredToken = configuredToken == null ? "" : configuredToken;
     }
 
@@ -25,7 +28,7 @@ public class TossApiAccessInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) return true;
         if (configuredToken.isBlank()) {
             writeError(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-                    "API_ACCESS_NOT_CONFIGURED", "토스 조회 API의 개인 접근 토큰을 설정해야 합니다.");
+                    "API_ACCESS_NOT_CONFIGURED", "API 개인 접근 토큰을 설정해야 합니다.");
             return false;
         }
 
@@ -37,7 +40,7 @@ public class TossApiAccessInterceptor implements HandlerInterceptor {
         if (!authorized) {
             response.setHeader("WWW-Authenticate", "Bearer");
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
-                    "API_UNAUTHORIZED", "토스 조회 API 접근 인증에 실패했습니다.");
+                    "API_UNAUTHORIZED", "API 접근 인증에 실패했습니다.");
             return false;
         }
         return true;

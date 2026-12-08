@@ -25,7 +25,10 @@ public class StrategyService {
   mapper.insert(s); return mapper.findByCodeAndVersion(s.getStrategyCode(),s.getVersionNo());
  }
  @Transactional public StrategyVersion activatePaper(String code,int version){
-  if(mapper.findByCodeAndVersion(code,version)==null)throw new ResourceNotFoundException("전략 버전을 찾을 수 없습니다.");
+  StrategyVersion target=mapper.findByCodeAndVersion(code,version);
+  if(target==null)throw new ResourceNotFoundException("전략 버전을 찾을 수 없습니다.");
+  // LIVE 버전은 켜지 않습니다. 먼저 검사하지 않으면 기존 활성 버전만 꺼지고 활성 버전이 사라집니다.
+  if(!"PAPER".equals(target.getExecutionMode()))throw new IllegalArgumentException("PAPER 전략 버전만 활성화할 수 있습니다.");
   mapper.disableEnabledVersions(code); mapper.enableVersion(code,version); return mapper.findByCodeAndVersion(code,version);
  }
 }

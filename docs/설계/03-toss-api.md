@@ -12,7 +12,7 @@
 - 토큰은 백엔드 프로세스 메모리에 캐시하고 만료 60초 전에 갱신합니다.
 - 토스는 클라이언트당 유효 액세스 토큰 하나를 허용합니다. 동일 키를 여러 백엔드 인스턴스가 동시에 사용하면 안 됩니다.
 - 브라우저에서 호출할 API 컨트롤러는 개인 접근 인증/접근 제어를 먼저 설계한 뒤 추가합니다.
-- 조회 컨트롤러는 `Authorization: Bearer` 개인 토큰이 없거나 틀리면 차단합니다. 토큰 미설정 상태도 fail-closed로 처리합니다.
+- 조회 컨트롤러는 `Authorization: Bearer` 개인 토큰이 없거나 틀리면 차단합니다. 토큰 미설정 상태도 fail-closed로 처리합니다. 2026-12-08부터 이 인증은 `/api/**` 전체에 적용됩니다.
 
 ## 요청 흐름
 
@@ -46,7 +46,7 @@ sequenceDiagram
 | `TossAccountService` | 계좌 목록 (`GET /api/v1/accounts`) 및 보유 자산 (`GET /api/v1/holdings`) 조회 |
 | `TossApiSmokeCheckRunner` | `TOSS_SMOKE_CHECK=true`일 때만 국내·미국 현재가 2건과 계좌 목록 1건 이상을 확인하고 행 개수만 표시 |
 | `TossMarketController` | `/api/toss/**` 읽기 전용 시세·계좌·보유 조회 API; 응답은 공통 `ApiResponse`로 감쌈 |
-| `TossApiAccessInterceptor` | 일정 시간 비교로 개인 Bearer 토큰 검증, 미설정 503 / 불일치 401 |
+| `config.ApiAccessInterceptor` | 일정 시간 비교로 개인 Bearer 토큰 검증, 미설정 503 / 불일치 401 (2026-12-08 `TossApiAccessInterceptor`에서 이름·위치 변경, `/api/**` 전체 적용) |
 | `TossRequestPacer` | 한 프로세스의 토큰 발급과 조회 호출을 기본 500ms 간격으로 직렬화 |
 | `TossApiException` | 상태 코드와 안전한 내부 오류 전달, 외부 오류 본문 비노출 |
 
@@ -76,7 +76,7 @@ stock:
     min-request-interval-millis: ${TOSS_MIN_REQUEST_INTERVAL_MS:500}
 ```
 
-로컬에서는 `.env.properties`에 입력된 앱키·시크릿키와 선택적인 `STOCK_API_ACCESS_TOKEN`을 `protect-local-secrets.ps1`로 Windows 사용자 DPAPI 암호문으로 변환합니다. `.gitignore`의 `.env.*` 패턴이 이 파일을 저장소에서 제외합니다. 서버는 `run-local.ps1`로 실행하며, 이 스크립트는 실행 중에만 값을 복호화해 Java 프로세스 환경변수로 전달하고 종료 시 현재 PowerShell의 임시 값을 복구합니다. 다른 Windows 계정/PC에서는 암호문을 복호화할 수 없습니다. 실제 키와 접근 토큰은 문서·커밋·채팅에 적지 않습니다. 접근 토큰 미설정 상태에서는 `/api/toss/**`를 503으로 차단하고, 토큰 불일치는 401로 응답합니다. HTTP 연결 타임아웃은 5초, 응답 읽기 타임아웃은 10초입니다. DTO/JSON 처리는 Spring Boot 4 기본 Jackson 3 의존성을 사용합니다.
+로컬에서는 `.env.properties`에 입력된 앱키·시크릿키와 선택적인 `STOCK_API_ACCESS_TOKEN`을 `protect-local-secrets.ps1`로 Windows 사용자 DPAPI 암호문으로 변환합니다. `.gitignore`의 `.env.*` 패턴이 이 파일을 저장소에서 제외합니다. 서버는 `run-local.ps1`로 실행하며, 이 스크립트는 실행 중에만 값을 복호화해 Java 프로세스 환경변수로 전달하고 종료 시 현재 PowerShell의 임시 값을 복구합니다. 다른 Windows 계정/PC에서는 암호문을 복호화할 수 없습니다. 실제 키와 접근 토큰은 문서·커밋·채팅에 적지 않습니다. 접근 토큰 미설정 상태에서는 보호 경로를 503으로 차단하고, 토큰 불일치는 401로 응답합니다. HTTP 연결 타임아웃은 5초, 응답 읽기 타임아웃은 10초입니다. DTO/JSON 처리는 Spring Boot 4 기본 Jackson 3 의존성을 사용합니다.
 
 개인 접근 토큰은 32바이트 이상의 난수로 생성해 `.env.properties`에 `STOCK_API_ACCESS_TOKEN=...`으로 입력한 후 암호화 스크립트를 실행합니다. 프론트엔드 요청은 `Authorization: Bearer <token>` 헤더를 사용해야 하며, URL 쿼리나 로그에 토큰을 넣지 않습니다. 배포 시에는 DPAPI 파일을 복사하지 말고 배포 환경의 비밀 저장소/환경변수에 주입합니다.
 

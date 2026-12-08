@@ -17,7 +17,17 @@ Stock Backend는 본인 토스증권 계좌를 사용하는 개인 전용 AIM �
 
 MariaDB에 stock 데이터베이스와 개발 계정을 준비합니다. 현재 application.yml의 접속 기본값은 localhost:3306, 데이터베이스 stock, 사용자 stock, 빈 비밀번호입니다. 개발 PC의 실제 환경에 맞게 수정하거나 배포 전 환경별 설정을 외부 비밀 저장소로 옮깁니다. 비밀번호·토스 API 키·AI 키는 저장소에 커밋하지 않습니다.
 
+### 개발용 MariaDB (Docker)
+
+Docker Desktop을 켠 뒤 stock_be 디렉터리에서 `docker compose -f docker-compose.dev.yml up -d --wait`를 실행합니다. MariaDB 11.4 컨테이너가 127.0.0.1:3306에만 열리며, 볼륨이 비어 있는 처음 한 번만 `dbscript/*.sql`이 자동 적용됩니다. 개발 계정 비밀번호는 로컬 테스트 값 `stock_dev`이므로 `.env.properties`에 `DB_PASSWORD=stock_dev`를 추가하거나 실행 전에 `DB_PASSWORD` 환경변수를 설정합니다. 스키마를 처음부터 다시 적용하려면 `docker compose -f docker-compose.dev.yml down -v`로 볼륨까지 지운 뒤 다시 올립니다(개발 데이터가 모두 삭제됩니다).
+
 로컬 실행은 stock_be 디렉터리에서 Maven Spring Boot 실행 명령을 사용합니다. 애플리케이션 상태는 GET /api/system/health로 확인합니다. API 응답은 공통 ApiResponse 형식입니다.
+
+`/api/system/health`, `/api/dashboard/summary`를 제외한 모든 `/api/**` 경로는 `Authorization: Bearer <STOCK_API_ACCESS_TOKEN>`이 필요합니다. 토큰을 설정하지 않으면 보호 경로는 503으로 막힙니다.
+
+진행 현황 API는 `docs/03-roadmap.md`를 상대 경로로 읽으므로 서버는 stock_be 디렉터리에서 실행합니다. 다른 위치에서 실행하면 `STOCK_DOCS_ROADMAP_PATH`로 경로를 지정합니다.
+
+단위 테스트는 `mvn -q test`로 실행하며 DB 없이 돌아갑니다. Mapper SQL은 아직 자동 테스트가 없고 개발용 MariaDB에 서버를 붙여 API 호출로 확인합니다.
 
 ## 3. 권장 구현 순서
 

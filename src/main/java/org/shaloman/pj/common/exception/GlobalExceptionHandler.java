@@ -20,9 +20,13 @@ public class GlobalExceptionHandler {
  public ResponseEntity<ApiResponse<Void>> duplicate(DuplicateKeyException e){return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.failure("DUPLICATE_RESOURCE","같은 식별자의 데이터가 이미 존재합니다."));}
  @ExceptionHandler(ResourceNotFoundException.class)
  public ResponseEntity<ApiResponse<Void>> missing(ResourceNotFoundException e){return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure("NOT_FOUND",e.getMessage()));}
+ /** 없는 경로 요청. 처리하지 않으면 아래 Exception 처리로 넘어가 500이 됩니다. */
+ @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+ public ResponseEntity<ApiResponse<Void>> noRoute(org.springframework.web.servlet.resource.NoResourceFoundException e){return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure("NOT_FOUND","요청한 경로가 없습니다."));}
  @ExceptionHandler(TossApiException.class)
  public ResponseEntity<ApiResponse<Void>> tossFailure(TossApiException e){
-  HttpStatus status=e.getHttpStatus()==429?HttpStatus.TOO_MANY_REQUESTS:HttpStatus.BAD_GATEWAY;
+  HttpStatus status=TossApiException.NOT_CONFIGURED.equals(e.getErrorCode())?HttpStatus.SERVICE_UNAVAILABLE
+   :e.getHttpStatus()==429?HttpStatus.TOO_MANY_REQUESTS:HttpStatus.BAD_GATEWAY;
   ResponseEntity.BodyBuilder response=ResponseEntity.status(status);
   if(e.getHttpStatus()==429 && e.getRetryAfter()!=null && !e.getRetryAfter().isBlank()) response.header(HttpHeaders.RETRY_AFTER,e.getRetryAfter());
   return response.body(ApiResponse.failure(e.getErrorCode(),e.getMessage()));

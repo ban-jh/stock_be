@@ -99,8 +99,14 @@ Mapper XML은 classpath:mapper/**/*.xml에서 탐색하며 underscore 컬럼명�
 - 손익/백테스트 계산
 - 알림 및 운영 장애 처리
 - 실계좌 주문은 위 항목 검증 이후 별도 설계
+## 3-1단계 백테스트 (설계만, 미구현)
+종목 마스터·일봉 수집과 백테스트 엔진은 docs/설계/04-backtest.md를 기준으로 합니다. 엔진은 `MarketDataView`(기준일까지의 데이터만 노출), `UniverseSelector`, `EntrySignal`, `ExitRule`, `PositionSizer`, `FillModel`, `CostModel`, `Portfolio`로 나누고 5단계 PAPER 엔진과 공유합니다. 테이블은 dbscript/02_schema_market_data.sql(aim_stock_master, aim_daily_candle, aim_backtest_run/trade/equity)에 있습니다.
+
+## 웹 화면 (설계만, 미구현)
+화면 구성, 화면별 API, LIVE 주문 잠금, 손익 정의는 docs/설계/05-web-screens.md를 기준으로 합니다. 진행 현황 화면(구현됨)은 `GET /api/system/roadmap`(`system.roadmap`, 인증 없이 공개, 요청마다 문서를 다시 읽음, 경로 설정 `stock.docs.roadmap-path` 기본값 `docs/03-roadmap.md`)이 docs/03-roadmap.md의 체크리스트를 읽어 반환하므로, 로드맵 문서가 진행 상황의 유일한 원본입니다. 운용 계획(`aim_investment_plan`)과 수동 주문 예약(`aim_order_request`)은 6단계에서 추가합니다.
+
 ## 데이터베이스 상세 설계
-핵심 테이블 컬럼·제약·인덱스와 ERD는 docs/설계/01-database-schema.md를 기준으로 합니다. DDL은 초안이며 DB 미적용 상태입니다.
+핵심 테이블 컬럼·제약·인덱스와 ERD는 docs/설계/01-database-schema.md를 기준으로 합니다. DDL은 2026-12-08 Docker 개발용 MariaDB 11.4에 적용해 확인했습니다.
 
 ## 2단계 도메인 API 구현
 전략 버전, 투자 종목, 실행 이력, AI 사용량의 API와 MyBatis 접근 초안이 구현되었습니다. 경로·요청/응답·오류 정책·구현 경계는 docs/설계/02-domain-api.md를 기준으로 합니다. 토스 연동, 실행 생성, AI 한도 강제는 아직 구현되지 않았습니다.
@@ -111,6 +117,6 @@ Mapper XML은 classpath:mapper/**/*.xml에서 탐색하며 underscore 컬럼명�
 - `GET /api/toss/accounts`
 - `GET /api/toss/accounts/{accountSeq}/holdings`
 
-모든 경로는 `Authorization: Bearer <STOCK_API_ACCESS_TOKEN>` 개인 인증을 요구합니다. 토큰이 비어 있으면 503, 불일치하면 401이며, 계좌 관련 응답은 인증 통과 후에만 반환됩니다. 토스 호출은 프로세스 내 기본 500ms 간격을 지키며, 토스가 429를 반환하면 재호출하지 않고 429와 `Retry-After`를 전달합니다. API 응답은 공통 `ApiResponse`로 감쌉니다.
+이 경로를 포함해 `/api/system/health`, `/api/dashboard/summary`를 제외한 모든 `/api/**` 경로는 `Authorization: Bearer <STOCK_API_ACCESS_TOKEN>` 개인 인증을 요구합니다(`config.ApiWebConfiguration`). 토스 연동이 꺼져 있거나 키가 없으면 503 `TOSS_NOT_CONFIGURED`를 반환합니다. 토큰이 비어 있으면 503, 불일치하면 401이며, 계좌 관련 응답은 인증 통과 후에만 반환됩니다. 토스 호출은 프로세스 내 기본 500ms 간격을 지키며, 토스가 429를 반환하면 재호출하지 않고 429와 `Retry-After`를 전달합니다. API 응답은 공통 `ApiResponse`로 감쌉니다.
 
 현재가 응답은 `TossPriceQuote(symbol, timestamp, lastPrice, currency)`로, 계좌 목록은 `TossAccountSummary(accountSeq, accountType, maskedAccountNo)`로 변환합니다. 계좌번호 원문은 반환하지 않습니다. 보유 종목은 연결 계좌에 현재 항목이 없어 공급자 응답 구조를 보존하고, 실제 보유 행이 생기면 필드 계약을 확인해 타입을 추가합니다. 시장 전체 시세는 DB에 저장하지 않고 PAPER 실행에서 사용한 선택 시세만 실행 근거로 남깁니다.

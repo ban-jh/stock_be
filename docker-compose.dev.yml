@@ -1,0 +1,26 @@
+# 로컬 개발 전용 MariaDB. 운영 환경에서 사용하지 않습니다.
+# 처음 만들 때만 dbscript/*.sql이 자동 적용됩니다. 스키마를 다시 적용하려면 `docker compose -f docker-compose.dev.yml down -v` 후 다시 올립니다.
+# 아래 계정은 로컬 개발용 테스트 값입니다. 실행 시 DB_PASSWORD=stock_dev 를 함께 넘깁니다.
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: stock-mariadb-dev
+    environment:
+      MARIADB_DATABASE: stock
+      MARIADB_USER: stock
+      MARIADB_PASSWORD: stock_dev
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ./dbscript:/docker-entrypoint-initdb.d:ro
+      - stock-mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  stock-mariadb-data:
