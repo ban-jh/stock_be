@@ -1,6 +1,6 @@
 -- Stock AIM 핵심 스키마 초안. 빈 stock DB에 최초 적용하는 생성 스크립트이며 DROP하지 않습니다.
 SET NAMES utf8mb4;
-SET time_zone = '+00:00';
+SET time_zone = '+09:00';
 
 CREATE TABLE IF NOT EXISTS aim_strategy (
  strategy_id BIGINT NOT NULL AUTO_INCREMENT,

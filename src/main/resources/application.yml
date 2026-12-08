@@ -11,6 +11,9 @@ spring:
     username: ${DB_USERNAME:stock}
     password: ${DB_PASSWORD:}
     driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      # DB 시각은 한국 시간(KST, UTC+9)으로 읽고 씁니다. 서버 설정과 관계없이 연결마다 지정합니다.
+      connection-init-sql: SET time_zone = '+09:00'
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
   type-aliases-package: org.shaloman.pj

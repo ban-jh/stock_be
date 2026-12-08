@@ -1,7 +1,7 @@
 -- 3-1단계: 종목 마스터, 일봉, 백테스트 결과. 설계는 docs/설계/04-backtest.md.
 -- 01_schema_core.sql 다음에 적용합니다. DROP하지 않습니다.
 SET NAMES utf8mb4;
-SET time_zone = '+00:00';
+SET time_zone = '+09:00';
 
 CREATE TABLE IF NOT EXISTS aim_stock_master (
  market_code VARCHAR(8) NOT NULL COMMENT '내부 시장 코드 KR/US',

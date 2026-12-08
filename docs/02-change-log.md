@@ -31,3 +31,4 @@
 | 2026-12-08 | 진행 현황 화면 구현: 로드맵 Markdown 파서와 `GET /api/system/roadmap`(인증 없이 공개, 투자 데이터 없음), 프론트 `/progress` 화면과 메뉴 | `system.roadmap`, `ApiWebConfiguration`, stock_fe `ProgressView.vue`·api·router·layout, 로드맵·화면 설계·아키텍처·개발 절차 | 파서 테스트 4건(실제 로드맵 형식 검사 포함) 포함 전체 22건 통과; 프론트 `vue-tsc` 통과; 두 서버를 띄워 브라우저에서 실제 로드맵 표시 확인(26/131, 현재 3-1단계), 콘솔 오류 없음 |
 | 2026-12-08 | 없는 경로 요청이 500 대신 404를 반환하도록 수정 | `GlobalExceptionHandler` | 실제 서버에서 `/` 404 확인 |
 | 2026-12-08 | (stock_fe) 기존 type-check 실패 수정: `@types/node` 개발 의존성 추가, package-lock.json 생성 | stock_fe package.json | `npm run type-check` 통과 |
+| 2026-12-08 | 시간대를 UTC에서 한국 시간(KST)으로 변경: 개발 DB 기본 시간대 `+09:00`·컨테이너 `TZ=Asia/Seoul`, Hikari 연결 초기화 `SET time_zone = '+09:00'`, JVM 기본 `Asia/Seoul`, dbscript 세션 시간대 `+09:00` | docker-compose.dev.yml, application.yml, StockApplication, dbscript 01·02, 스키마 설계·화면 설계·로드맵 1단계, CLAUDE.md | 컨테이너 재생성 후 `now()`와 기존 행이 KST로 읽힘(05:36→14:36) 확인, 컴파일·서버 기동 확인; 앱 연결로 DB 시각을 읽는 API 호출은 토큰 미설정이라 미검증 |
