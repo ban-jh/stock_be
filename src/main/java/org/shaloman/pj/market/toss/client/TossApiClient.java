@@ -25,6 +25,8 @@ public class TossApiClient {
     private final TossApiProperties properties;
     private final TossRequestPacer requestPacer;
     private volatile CachedToken cachedToken;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TossApiClient.class);
+    private final java.util.Set<String> loggedRateLimitGroups = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public TossApiClient(RestClient tossRestClient, TossApiProperties properties, TossRequestPacer requestPacer) {
         this.restClient = tossRestClient;
@@ -37,7 +39,7 @@ public class TossApiClient {
         properties.validateForRequest();
         try {
             requestPacer.waitForTurn();
-            return restClient.get()
+            org.springframework.http.ResponseEntity<JsonNode> response = restClient.get()
                     .uri(uriBuilder -> buildUri(uriBuilder, path, queryParameters))
                     .headers(headers -> {
                         headers.setBearerAuth(accessToken());
@@ -46,12 +48,25 @@ public class TossApiClient {
                         }
                     })
                     .retrieve()
-                    .body(JsonNode.class);
+                    .toEntity(JsonNode.class);
+            logRateLimitOnce(path, response.getHeaders());
+            return response.getBody();
         } catch (RestClientResponseException exception) {
             throw mapHttpError(exception);
         } catch (RestClientException exception) {
             throw new TossApiException("TOSS_NETWORK_ERROR", "토스증권 API와 통신하지 못했습니다.", exception);
         }
+    }
+
+    /** API 종류(경로의 앞부분)마다 처음 한 번만 호출 한도 헤더를 기록합니다. 실제 한도를 문서화하기 위한 것입니다. */
+    private void logRateLimitOnce(String path, org.springframework.http.HttpHeaders headers) {
+        String group = path.replaceAll("/(KOSPI|KOSDAQ|[A-Z0-9_]+)/", "/{symbol}/");
+        if (!loggedRateLimitGroups.add(group)) return;
+        StringBuilder limits = new StringBuilder();
+        headers.forEach((name, values) -> {
+            if (name.toLowerCase().startsWith("x-ratelimit")) limits.append(' ').append(name).append('=').append(String.join(",", values));
+        });
+        log.info("토스 호출 한도 헤더 {}:{}", group, limits.isEmpty() ? " 없음" : limits);
     }
 
     private java.net.URI buildUri(UriBuilder builder, String path, Map<String, String> queryParameters) {
@@ -115,7 +130,28 @@ public class TossApiClient {
         };
         String retryAfter = status == 429 && exception.getResponseHeaders() != null
                 ? exception.getResponseHeaders().getFirst("Retry-After") : null;
+        String reason = tossReasonCode(exception.getResponseBodyAsString());
+        if (reason != null) message = message + " (토스 사유 코드: " + reason + ")";
+        if (status == 429 && exception.getResponseHeaders() != null) {
+            // 호출 한도 정보 헤더(X-RateLimit-*)만 붙입니다. 값은 숫자·시각이라 비밀이 아닙니다.
+            StringBuilder limits = new StringBuilder();
+            exception.getResponseHeaders().forEach((name, values) -> {
+                if (name.toLowerCase().startsWith("x-ratelimit")) limits.append(' ').append(name).append('=').append(String.join(",", values));
+            });
+            if (!limits.isEmpty()) message = message + " [한도 헤더" + limits + "]";
+        }
         return new TossApiException(status, code, message, retryAfter);
+    }
+
+    /**
+     * 토스 오류 본문 {"error":{"code":"..."}}에서 사유 코드만 꺼냅니다. 본문의 다른 내용은 쓰지 않으며,
+     * 영문·숫자·하이픈·밑줄 64자 이내가 아니면 버립니다.
+     */
+    static String tossReasonCode(String body) {
+        if (body == null || body.isBlank()) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\"code\"\\s*:\\s*\"([A-Za-z0-9_-]{1,64})\"").matcher(body);
+        return m.find() ? m.group(1) : null;
     }
 
     private record CachedToken(String value, Instant expiresAt) {}

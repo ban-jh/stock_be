@@ -11,7 +11,7 @@ Stock Backend는 본인 토스증권 계좌를 사용하는 개인 전용 AIM �
 - Java 17, Spring Boot 4, Maven
 - MariaDB, JDBC, MyBatis XML Mapper
 - 기본 백엔드 포트: 38081
-- 프론트 개발 서버: 38080, /api 경로를 백엔드로 프록시
+- 프론트 개발 서버: 38080, /api 경로를 백엔드로 프록시. 보호된 API를 쓰는 화면은 `stock_feun-local.ps1`로 실행해야 합니다. 이 스크립트가 백엔드 `.env.properties`의 `STOCK_API_ACCESS_TOKEN`(DPAPI)을 풀어 Vite 프로세스 환경변수로만 넘기고, 프록시가 요청마다 `Authorization` 헤더를 붙입니다. 브라우저와 번들에는 토큰이 없고, 개발 서버는 localhost에서만 엽니다. `npm run dev`로만 실행하면 보호된 화면은 401/503 안내가 나옵니다.
 - 기본 실행 모드: PAPER
 - 실주문 기본값: 비활성
 
@@ -26,6 +26,17 @@ Docker Desktop을 켠 뒤 stock_be 디렉터리에서 `docker compose -f docker-
 `/api/system/health`, `/api/dashboard/summary`를 제외한 모든 `/api/**` 경로는 `Authorization: Bearer <STOCK_API_ACCESS_TOKEN>`이 필요합니다. 토큰을 설정하지 않으면 보호 경로는 503으로 막힙니다.
 
 진행 현황 API는 `docs/03-roadmap.md`를 상대 경로로 읽으므로 서버는 stock_be 디렉터리에서 실행합니다. 다른 위치에서 실행하면 `STOCK_DOCS_ROADMAP_PATH`로 경로를 지정합니다.
+
+### 백테스트용 과거 데이터 수집
+
+토스 키가 필요하므로 `run-local.ps1`로 실행합니다. `.env.properties`의 `TOSS_API_ENABLED`가 false이면 실행할 때 환경변수로 켭니다. 토큰 없이 로컬에서 수집하려면 `MARKET_DATA_COLLECT_ON_START`를 함께 넘깁니다.
+
+```powershell
+$env:DB_PASSWORD='stock_dev'; $env:TOSS_API_ENABLED='true'; $env:MARKET_DATA_COLLECT_ON_START='STOCKS,INDICES,CANDLES'; .
+un-local.ps1
+```
+
+최초 수집은 0.5초 간격으로 약 1~1.5시간 걸립니다. 진행은 서버 로그의 `일봉 수집 진행 N/M` 줄이나 `GET /api/market-data/collections/latest`로 봅니다. 중간에 멈춰도 다시 실행하면 이어서 받습니다.
 
 ### 문자 인코딩과 시간대
 

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.shaloman.pj.marketdata.mapper.DailyCandleMapper">
+ <resultMap id="candle" type="org.shaloman.pj.marketdata.domain.DailyCandle">
+  <constructor>
+   <arg column="market_code" javaType="string"/><arg column="symbol" javaType="string"/>
+   <arg column="trade_date" javaType="java.time.LocalDate"/>
+   <arg column="open_price" javaType="java.math.BigDecimal"/><arg column="high_price" javaType="java.math.BigDecimal"/>
+   <arg column="low_price" javaType="java.math.BigDecimal"/><arg column="close_price" javaType="java.math.BigDecimal"/>
+   <arg column="volume" javaType="java.math.BigDecimal"/><arg column="currency_code" javaType="string"/>
+   <arg column="adjusted" javaType="_boolean"/><arg column="is_index" javaType="_boolean"/>
+  </constructor>
+ </resultMap>
+ <resultMap id="coverage" type="org.shaloman.pj.marketdata.domain.CandleCoverage">
+  <constructor>
+   <arg column="is_index" javaType="_boolean"/><arg column="symbols" javaType="_long"/><arg column="candle_rows" javaType="_long"/>
+   <arg column="first_trade_date" javaType="java.time.LocalDate"/><arg column="last_trade_date" javaType="java.time.LocalDate"/>
+  </constructor>
+ </resultMap>
+ <insert id="upsertAll">
+  INSERT INTO aim_daily_candle(market_code,symbol,trade_date,open_price,high_price,low_price,close_price,volume,currency_code,adjusted,is_index)
+  VALUES
+  <foreach collection="rows" item="r" separator=",">
+   (#{r.marketCode},#{r.symbol},#{r.tradeDate},#{r.openPrice},#{r.highPrice},#{r.lowPrice},#{r.closePrice},#{r.volume},#{r.currencyCode},#{r.adjusted},#{r.isIndex})
+  </foreach>
+  ON DUPLICATE KEY UPDATE open_price=VALUES(open_price),high_price=VALUES(high_price),low_price=VALUES(low_price),
+   close_price=VALUES(close_price),volume=VALUES(volume),currency_code=VALUES(currency_code),adjusted=VALUES(adjusted),is_index=VALUES(is_index)
+ </insert>
+ <select id="findLastTradeDate" resultType="java.time.LocalDate">
+  SELECT MAX(trade_date) FROM aim_daily_candle WHERE market_code=#{marketCode} AND symbol=#{symbol}
+ </select>
+ <select id="findRange" resultMap="candle">
+  SELECT * FROM aim_daily_candle WHERE market_code=#{marketCode} AND symbol=#{symbol}
+   AND trade_date BETWEEN #{from} AND #{to} ORDER BY trade_date
+ </select>
+ <delete id="deleteSymbol">DELETE FROM aim_daily_candle WHERE market_code=#{marketCode} AND symbol=#{symbol}</delete>
+ <select id="coverage" resultMap="coverage">
+  SELECT is_index, COUNT(DISTINCT symbol) AS symbols, COUNT(*) AS candle_rows,
+   MIN(trade_date) AS first_trade_date, MAX(trade_date) AS last_trade_date
+  FROM aim_daily_candle WHERE market_code='KR' GROUP BY is_index ORDER BY is_index
+ </select>
+</mapper>

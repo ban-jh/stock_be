@@ -42,6 +42,13 @@ stock:
     base-url: ${TOSS_API_BASE_URL:https://openapi.tossinvest.com}
     client-id: ${TOSS_CLIENT_ID:}
     client-secret: ${TOSS_CLIENT_SECRET:}
+  market-data:
+    # 백테스트용 일봉 수집 기간(년). 2026-12-08 사용자 결정: 최근 3년.
+    history-years: ${MARKET_DATA_HISTORY_YEARS:3}
+    # 기동 직후 수집할 대상(STOCKS,INDICES,CANDLES 중 쉼표 구분). 비어 있으면 수집하지 않습니다.
+    collect-on-start: ${MARKET_DATA_COLLECT_ON_START:}
+    # 토스 429 뒤 기다릴 시간(분)을 차례로. 마지막 대기 뒤에도 429면 수집을 멈춥니다.
+    rate-limit-wait-minutes: 1,2,5,10,30
   execution:
     mode: PAPER
     enabled: false

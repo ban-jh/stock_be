@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.shaloman.pj.marketdata.mapper.StockMasterMapper">
+ <resultMap id="statusCount" type="org.shaloman.pj.marketdata.domain.StatusCount">
+  <constructor>
+   <arg column="exchange_code" javaType="string"/><arg column="listing_status" javaType="string"/>
+   <arg column="stocks" javaType="_long"/><arg column="common_stocks" javaType="_long"/>
+  </constructor>
+ </resultMap>
+ <insert id="upsertAll">
+  INSERT INTO aim_stock_master(market_code,symbol,exchange_code,display_name,security_type,common_share,listing_status,trading_suspended)
+  VALUES
+  <foreach collection="rows" item="r" separator=",">
+   (#{r.marketCode},#{r.symbol},#{r.exchangeCode},#{r.displayName},#{r.securityType},#{r.commonShare},#{r.listingStatus},#{r.tradingSuspended})
+  </foreach>
+  ON DUPLICATE KEY UPDATE exchange_code=VALUES(exchange_code),display_name=VALUES(display_name),security_type=VALUES(security_type),
+   common_share=VALUES(common_share),listing_status=VALUES(listing_status),
+   trading_suspended=COALESCE(VALUES(trading_suspended),trading_suspended),fetched_at=CURRENT_TIMESTAMP(3)
+ </insert>
+ <update id="updateTradingSuspended">
+  UPDATE aim_stock_master SET trading_suspended=#{suspended} WHERE market_code='KR' AND symbol=#{symbol}
+ </update>
+ <select id="findCandleTargets" resultType="string">
+  SELECT symbol FROM aim_stock_master
+  WHERE market_code='KR' AND exchange_code IN ('KOSPI','KOSDAQ') AND listing_status='ACTIVE'
+   AND security_type='STOCK' AND common_share=TRUE
+  ORDER BY symbol
+ </select>
+ <select id="countByStatus" resultMap="statusCount">
+  SELECT exchange_code, listing_status, COUNT(*) AS stocks,
+   SUM(CASE WHEN security_type='STOCK' AND common_share=TRUE THEN 1 ELSE 0 END) AS common_stocks
+  FROM aim_stock_master WHERE market_code='KR' GROUP BY exchange_code, listing_status ORDER BY exchange_code, listing_status
+ </select>
+</mapper>

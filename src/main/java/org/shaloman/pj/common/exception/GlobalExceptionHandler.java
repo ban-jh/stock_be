@@ -18,6 +18,8 @@ public class GlobalExceptionHandler {
  public ResponseEntity<ApiResponse<Void>> badRequest(IllegalArgumentException e){return ResponseEntity.badRequest().body(ApiResponse.failure("INVALID_ARGUMENT",e.getMessage()));}
  @ExceptionHandler(DuplicateKeyException.class)
  public ResponseEntity<ApiResponse<Void>> duplicate(DuplicateKeyException e){return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.failure("DUPLICATE_RESOURCE","같은 식별자의 데이터가 이미 존재합니다."));}
+ @ExceptionHandler(ConflictException.class)
+ public ResponseEntity<ApiResponse<Void>> conflict(ConflictException e){return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.failure("CONFLICT",e.getMessage()));}
  @ExceptionHandler(ResourceNotFoundException.class)
  public ResponseEntity<ApiResponse<Void>> missing(ResourceNotFoundException e){return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.failure("NOT_FOUND",e.getMessage()));}
  /** 없는 경로 요청. 처리하지 않으면 아래 Exception 처리로 넘어가 500이 됩니다. */

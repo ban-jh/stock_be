@@ -8,3 +8,5 @@ logging:
   level:
     org.shaloman.pj: DEBUG
     org.mybatis: INFO
+    # 일봉 수집은 SQL이 수만 건이라 매개변수 로그가 수백 MB가 되므로 수집 매퍼만 INFO로 둡니다.
+    org.shaloman.pj.marketdata.mapper: INFO

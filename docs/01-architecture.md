@@ -43,6 +43,10 @@ HolyLife의 단일 애플리케이션 및 계층형 패키지 배치 방식을 �
 
 서버 응답 여부, PAPER 모드, 브로커·AI 미연결 여부, 확인 시각을 반환합니다. status=UP은 웹 프로세스가 응답한다는 뜻이며 DB 또는 외부 서비스의 상태를 보증하지 않습니다.
 
+### GET /api/system/status
+
+시스템 관리 화면용 실제 상태입니다(인증 필요). 실행 모드·자동 실행 여부, 토스 연동 설정과 키 설정 여부(연결 성공 여부는 아님), 토스 호출 간격, AI 월간 한도와 이번 달 호출 수, DB 연결 여부·세션 시간대·DB 시각, 서버 시각(KST), 과거 일봉 수집 기간을 반환합니다. 비밀값은 담지 않으며 DB 조회가 실패하면 `databaseReachable=false`로 응답합니다(`system.status`).
+
 ### GET /api/dashboard/summary
 
 현재 실행 모드와 브로커/시세/AI/포트폴리오 연결 상태를 반환합니다. 토스 연동 전 상태는 NOT_CONNECTED, DISABLED, NOT_AVAILABLE입니다. 자산 잔고와 수익률은 반환하지 않습니다.
@@ -99,7 +103,16 @@ Mapper XML은 classpath:mapper/**/*.xml에서 탐색하며 underscore 컬럼명�
 - 손익/백테스트 계산
 - 알림 및 운영 장애 처리
 - 실계좌 주문은 위 항목 검증 이후 별도 설계
-## 3-1단계 백테스트 (설계만, 미구현)
+## 3-1단계 백테스트 (데이터 수집 구현, 엔진 미구현)
+과거 데이터 수집은 구현되어 있습니다(`marketdata` 패키지). 토스 어댑터는 `market.toss.service.TossStockInfoService`(`/stocks/all`, `/stocks`)와 `TossChartService`(`/candles`, `/market-indicators/{KOSPI|KOSDAQ}/candles`)이며, 내부 모델 `TossListedStock`·`TossStockDetail`·`TossDailyCandle`·`TossCandlePage`로만 밖에 내보냅니다. 수집은 백그라운드 스레드 하나에서 종목 마스터 → 지수 일봉 → 종목 일봉 순서로 돌고, 동시에 하나만 실행됩니다. 일봉 수집 대상은 KOSPI·KOSDAQ 상장(ACTIVE) 보통주이며 기간은 `stock.market-data.history-years`(기본 3년)입니다. 이미 받은 종목은 마지막 저장일 이후만 받고, 겹치는 날 종가가 다르면(수정주가 재계산) 그 종목 전체를 다시 받습니다. 오늘 일봉은 KST 20:30 이후에만 확정값으로 저장합니다. 토스 429·401·403·미설정이면 즉시 멈추고, 다시 실행하면 이어서 받습니다. 작업 상태는 서버 메모리에만 있어 재시작하면 사라집니다.
+
+- `POST /api/market-data/collections` `{"targets":["STOCKS","INDICES","CANDLES"]}` → 202, 작업 상태. 실행 중이면 409 `CONFLICT`
+- `GET /api/market-data/collections/latest` → 최근 작업 상태(진행 종목 수, 저장 행 수, 404·실패·재수집 종목 수, 메시지)
+- `POST /api/market-data/collections/stop` → 지금 종목까지 저장하고 중지. 실행 중이 아니면 409
+- `GET /api/market-data/summary` → 시장·상태별 종목 수, 일봉 보유 범위(종목/지수)
+- 개발용: `MARKET_DATA_COLLECT_ON_START=STOCKS,INDICES,CANDLES`이면 기동 직후 수집을 시작합니다(기본 꺼짐).
+
+엔진(아래)은 아직 구현 전입니다.
 종목 마스터·일봉 수집과 백테스트 엔진은 docs/설계/04-backtest.md를 기준으로 합니다. 엔진은 `MarketDataView`(기준일까지의 데이터만 노출), `UniverseSelector`, `EntrySignal`, `ExitRule`, `PositionSizer`, `FillModel`, `CostModel`, `Portfolio`로 나누고 5단계 PAPER 엔진과 공유합니다. 테이블은 dbscript/02_schema_market_data.sql(aim_stock_master, aim_daily_candle, aim_backtest_run/trade/equity)에 있습니다.
 
 ## 웹 화면 (설계만, 미구현)
