@@ -29,6 +29,13 @@ public final class Indicators {
         return Math.sqrt(Math.max(0, var));
     }
 
+    /** 추세: 마지막 종가가 최근 n개 종가의 평균(이동평균, 오늘 포함)보다 높으면 true. 일봉 n개 이상이 필요합니다. */
+    public static boolean aboveAverage(Bar[] bars, int n) {
+        double sum = 0;
+        for (int i = bars.length - n; i < bars.length; i++) sum += bars[i].close();
+        return bars[bars.length - 1].close() > sum / n;
+    }
+
     /**
      * 마지막 n개 일봉의 평균 거래대금(원)입니다. 거래대금은 종가 × 거래량으로 근사합니다
      * (토스 일봉에 거래대금 필드가 없어서).

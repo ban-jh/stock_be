@@ -39,8 +39,8 @@
  <select id="findPositions" resultType="org.shaloman.pj.trading.domain.PaperPosition">SELECT * FROM aim_paper_position WHERE plan_id=#{planId} ORDER BY entry_date, symbol</select>
  <delete id="deletePositions">DELETE FROM aim_paper_position WHERE plan_id=#{planId}</delete>
  <insert id="insertPositions">
-  INSERT INTO aim_paper_position(plan_id,symbol,exchange_code,quantity,entry_price,entry_cost,entry_date,entry_day_index,source) VALUES
-  <foreach collection="rows" item="r" separator=",">(#{r.planId},#{r.symbol},#{r.exchangeCode},#{r.quantity},#{r.entryPrice},#{r.entryCost},#{r.entryDate},#{r.entryDayIndex},#{r.source})</foreach>
+  INSERT INTO aim_paper_position(plan_id,symbol,exchange_code,quantity,entry_price,entry_cost,entry_date,entry_day_index,peak_price,trailing_active,source) VALUES
+  <foreach collection="rows" item="r" separator=",">(#{r.planId},#{r.symbol},#{r.exchangeCode},#{r.quantity},#{r.entryPrice},#{r.entryCost},#{r.entryDate},#{r.entryDayIndex},#{r.peakPrice},#{r.trailingActive},#{r.source})</foreach>
  </insert>
 
  <!-- ── PAPER 주문(엔진 판단)·체결·일별 자산 ── -->

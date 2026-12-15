@@ -40,10 +40,12 @@ $env:DB_PASSWORD='stock_dev'; $env:TOSS_API_ENABLED='true'; $env:MARKET_DATA_COL
 
 ### DB 스크립트 추가 적용 (2026-12-15)
 
-3-1·4·5·6단계 테이블은 `dbscript/03_schema_trading.sql`에 있습니다. 새로 만든 개발 DB에는 자동 적용되고, 이미 있는 개발 DB에는 한 번 직접 적용합니다(여러 번 실행해도 안전).
+3-1·4·5·6단계 테이블은 `dbscript/03_schema_trading.sql`에 있습니다. 새로 만든 개발 DB에는 자동 적용되고, 이미 있는 개발 DB에는 한 번 직접 적용합니다(여러 번 실행해도 안전). 최고가 대비 하락 매도용 열은 `dbscript/04_schema_trailing_stop.sql`이며 같은 방법으로 03 다음에 적용합니다. 적용하지 않고 새 코드를 실행하면 PAPER 보유 저장이 실패합니다. 발행주식수 열은 `dbscript/05_schema_shares_outstanding.sql`이며, 적용하지 않으면 종목 마스터 수집이 실패합니다.
 
 ```powershell
 Get-Content dbscript\03_schema_trading.sql -Raw | docker exec -i stock-mariadb-dev mariadb -ustock -pstock_dev stock
+Get-Content dbscript\04_schema_trailing_stop.sql -Raw | docker exec -i stock-mariadb-dev mariadb -ustock -pstock_dev stock
+Get-Content dbscript\05_schema_shares_outstanding.sql -Raw | docker exec -i stock-mariadb-dev mariadb -ustock -pstock_dev stock
 ```
 
 ### PAPER 가상매매 실행 준비 (2026-12-15)

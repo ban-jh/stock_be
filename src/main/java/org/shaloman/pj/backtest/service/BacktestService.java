@@ -127,6 +127,7 @@ public class BacktestService {
             Map<String, String> candidates = data.commonStocks(false);
             var series = data.series(candidates, dataFrom, end);
             Map<LocalDate, Double> benchmark = data.indexCloses(EngineDataLoader.BENCHMARK, calendar.get(0), end);
+            var market = data.marketSeries(dataFrom, end);  // 시장 추세 조건용(준비 구간 포함)
             List<String> symbols = series.stream().map(s -> s.symbol()).toList();
 
             // 같은 데이터로 비용만 바꿔 세 번 돌림. 시세 창(MarketDataView)은 기준일이 앞으로만 가므로 매번 새로 만듦
@@ -137,7 +138,7 @@ public class BacktestService {
                     case "DOUBLE" -> config.costs().scaled(2);
                     default -> config.costs();
                 });
-                results.put(mode, BacktestRunner.run(c, new MarketDataView(series), calendar, symbols, benchmark, cash));
+                results.put(mode, BacktestRunner.run(c, new MarketDataView(series, market), calendar, symbols, benchmark, cash));
             }
             // 요청한 비용 설정의 결과만 체결·자산 상세로 저장
             BacktestResult main = results.get(costMode);

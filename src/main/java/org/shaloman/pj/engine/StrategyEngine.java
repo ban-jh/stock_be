@@ -18,9 +18,9 @@ import java.util.Set;
  * 하루 순서(장 마감 후 종가까지 확정된 일봉으로 처리):
  * <ol>
  *   <li>전날 정한 주문을 오늘 시가에 체결(매도 먼저, 그다음 매수). 오늘 거래가 없는 종목의 매수는 취소, 매도는 다음 거래일로 미룸</li>
- *   <li>보유 종목 손절 확인(S3, 저가 기준, 항상 손절을 먼저 가정)</li>
+ *   <li>보유 종목 손절 확인(S3)과 최고가 대비 하락(S4), 목표 수익(S5) 확인(같은 날 둘 다 가능하면 항상 손절을 먼저 가정)</li>
  *   <li>종가로 평가</li>
- *   <li>판단일이면 보유 기간 만료(S1) 매도와 신규 매수 주문을 정해 다음 거래일 시가 체결로 넘김</li>
+ *   <li>판단일이면 보유 기간 만료(S1) 매도 또는 계속 보유(S4 시작)와 신규 매수 주문을 정해 다음 거래일 시가 체결로 넘김</li>
  * </ol>
  * 손절을 시가 체결 뒤에 확인하는 것은, 일봉만으로는 장중 순서를 알 수 없어서 불리한 쪽(손절이 일어났다)으로 가정하기 위해서입니다.
  */
@@ -142,10 +142,11 @@ public final class StrategyEngine {
             state.cash -= amount + commission;
             // 새 종목이면 새 보유, 수동 추가 매수면 수량 합산 + 평균단가 재계산(첫 매수일·보유 기간 기준은 유지)
             Position merged = held == null
-                    ? new Position(o.symbol(), view.exchange(o.symbol()), qty, price, amount + commission, day, state.dayIndex)
+                    ? new Position(o.symbol(), view.exchange(o.symbol()), qty, price, amount + commission, day, state.dayIndex, price, false)
                     : new Position(o.symbol(), held.exchange(), held.quantity() + qty,
                         (held.entryPrice() * held.quantity() + price * qty) / (held.quantity() + qty),
-                        held.entryCost() + amount + commission, held.entryDate(), held.entryDayIndex());
+                        held.entryCost() + amount + commission, held.entryDate(), held.entryDayIndex(),
+                        Math.max(held.peakPrice(), price), held.trailing());
             state.positions.put(o.symbol(), merged);
             Trade t = new Trade(o.symbol(), "BUY", day, qty, price, commission, 0, manual ? "MANUAL" : "ENTRY", false, null, o.rationale());
             trades.add(t);
@@ -156,23 +157,49 @@ public final class StrategyEngine {
     }
 
     /**
-     * S3 손절: 오늘 저가가 손절가(매수가 × (1 − 손절%)) 이하이면 판 것으로 봅니다(체결가는 {@link FillModel#stopFill}).
-     * 손절한 종목에 걸려 있던 매도 대기 주문은 지웁니다(이미 팔았으므로).
+     * 장중 매도 확인. 오늘 저가가 기준가 이하이면 판 것으로 봅니다(체결가는 {@link FillModel#stopFill}).
+     * <ul>
+     *   <li>S3 손절: 기준가 = 매수가 × (1 − 손절%). 매수한 날부터 항상 확인</li>
+     *   <li>S4 최고가 대비 하락: 기준가 = 매수 후 최고가 × (1 − trailingStopPct%). 계속 보유 상태({@link Position#trailing})만 확인</li>
+     *   <li>S5 목표 수익: 고가가 매수가 × (1 + takeProfitPct%) 이상이면 매도. S3·S4가 발동하지 않은 날만 확인</li>
+     * </ul>
+     * S3·S4에 둘 다 해당하면 값이 떨어질 때 먼저 닿는 높은 기준가를 씁니다. 최고가는 <b>어제까지</b>의 값으로 판단하고 오늘 고가는
+     * 확인이 끝난 뒤 반영합니다. 일봉으로는 오늘 고가와 저가 중 무엇이 먼저였는지 알 수 없기 때문입니다.
+     * 판 종목에 걸려 있던 매도 대기 주문은 지웁니다(이미 팔았으므로).
      */
     private void checkStops(EngineState state, MarketDataView view, LocalDate day, List<Trade> trades) {
-        if (config.exit().stopLossPct() <= 0) return;  // 0 = 손절 사용 안 함
+        double stopPct = config.exit().stopLossPct();
+        double trailPct = config.exit().trailingStopPct();
         for (Position p : new ArrayList<>(state.positions.values())) {
             Optional<Bar> bar = view.today(p.symbol());
             if (bar.isEmpty()) continue;
-            double stopPrice = p.entryPrice() * (1 - config.exit().stopLossPct() / 100.0);
-            double fill = fills.stopFill(bar.get(), stopPrice);
-            if (Double.isNaN(fill)) continue;
+            double lossPrice = stopPct > 0 ? p.entryPrice() * (1 - stopPct / 100.0) : 0;  // 0 = 손절 사용 안 함
+            double trailPrice = p.trailing() && trailPct > 0 ? p.peakPrice() * (1 - trailPct / 100.0) : 0;
+            boolean byTrail = trailPrice > lossPrice;
+            double stopPrice = Math.max(lossPrice, trailPrice);
+            double fill = stopPrice <= 0 ? Double.NaN : fills.stopFill(bar.get(), stopPrice);
+            double profitPct = config.exit().takeProfitPct();
+            if (Double.isNaN(fill) && profitPct > 0) {
+                double target = p.entryPrice() * (1 + profitPct / 100.0);
+                double profitFill = fills.targetFill(bar.get(), target);
+                if (!Double.isNaN(profitFill)) {
+                    state.pending.removeIf(o -> o.symbol().equals(p.symbol()) && "SELL".equals(o.side()));
+                    trades.add(sell(state, p, p.quantity(), day, profitFill, "TAKE_PROFIT", false,
+                            String.format(Locale.ROOT, "목표가 %.0f (매수가 %.0f × (1 + %.1f%%))", target, p.entryPrice(), profitPct)));
+                    continue;
+                }
+            }
+            if (Double.isNaN(fill)) {
+                state.positions.put(p.symbol(), p.withHigh(bar.get().high()));  // 팔지 않았으면 오늘 고가를 최고가에 반영
+                continue;
+            }
             // 하한가 부근 표시: 오늘 종가가 어제 종가 대비 −29% 이하면 실제로는 팔리지 않았을 수 있음
             Bar[] two = view.window(p.symbol(), 2);
             boolean limitDown = two != null && two[1].close() / two[0].close() - 1 <= LIMIT_DOWN_NEAR;
             state.pending.removeIf(o -> o.symbol().equals(p.symbol()) && "SELL".equals(o.side()));
-            trades.add(sell(state, p, p.quantity(), day, fill, "STOP_LOSS", limitDown,
-                    String.format(Locale.ROOT, "손절가 %.0f (매수가 %.0f × (1 − %.1f%%))", stopPrice, p.entryPrice(), config.exit().stopLossPct())));
+            trades.add(sell(state, p, p.quantity(), day, fill, byTrail ? "TRAILING_STOP" : "STOP_LOSS", limitDown,
+                    byTrail ? String.format(Locale.ROOT, "매도 기준가 %.0f (최고가 %.0f × (1 − %.1f%%))", stopPrice, p.peakPrice(), trailPct)
+                            : String.format(Locale.ROOT, "손절가 %.0f (매수가 %.0f × (1 − %.1f%%))", stopPrice, p.entryPrice(), stopPct)));
         }
     }
 
@@ -188,9 +215,17 @@ public final class StrategyEngine {
         double costPart = p.entryCost() * qty / p.quantity();
         if (qty >= p.quantity()) state.positions.remove(p.symbol());
         else state.positions.put(p.symbol(), new Position(p.symbol(), p.exchange(), p.quantity() - qty, p.entryPrice(),
-                p.entryCost() - costPart, p.entryDate(), p.entryDayIndex()));
+                p.entryCost() - costPart, p.entryDate(), p.entryDayIndex(), p.peakPrice(), p.trailing()));
         double pnl = amount - commission - tax - costPart;
         return new Trade(p.symbol(), "SELL", day, qty, price, commission, tax, reason, limitDown, pnl, rationale);
+    }
+
+    /** T2 종목 추세: 종가가 자기 이동평균보다 높은지. 조건을 쓰지 않으면 항상 true, 일봉이 모자라면 false(사지 않음). */
+    private boolean symbolInUptrend(MarketDataView view, String symbol) {
+        int days = config.trend().symbolMaDays();
+        if (days <= 0) return true;
+        Bar[] w = view.window(symbol, days);
+        return w != null && Indicators.aboveAverage(w, days);
     }
 
     /**
@@ -206,12 +241,35 @@ public final class StrategyEngine {
         Set<String> selling = new HashSet<>();
         for (PendingOrder o : state.pending) if ("SELL".equals(o.side())) selling.add(o.symbol());
         double sellingValue = 0;
-        // S1 보유 기간: 첫 매수 후 holdTradingDays 거래일 이상 지난 종목은 전량 매도
-        for (Position p : state.positions.values()) {
-            if (selling.contains(p.symbol())) continue;
-            if (state.dayIndex - p.entryDayIndex() >= config.exit().holdTradingDays()) {
+        double trailPct = config.exit().trailingStopPct();
+        // S1 보유 기간: 첫 매수 후 holdTradingDays 거래일 이상 지난 종목은 전량 매도(0이면 기간 제한 없음).
+        // 단 S4를 쓰고 상승 중이면 팔지 않고 계속 보유 상태로 바꿈(이후 매도는 checkStops가 맡음)
+        for (Position p : new ArrayList<>(state.positions.values())) {
+            if (selling.contains(p.symbol()) || p.trailing()) continue;
+            if (config.exit().holdTradingDays() > 0 && state.dayIndex - p.entryDayIndex() >= config.exit().holdTradingDays()) {
+                double close = view.lastClose(p.symbol()).orElse(p.entryPrice());
+                // 상승 중 = 종가가 매수가보다 높고, 이미 최고가에서 trailPct 이상 내려온 상태가 아님
+                if (trailPct > 0 && close > p.entryPrice() && close > p.peakPrice() * (1 - trailPct / 100.0)) {
+                    state.positions.put(p.symbol(), p.startTrailing());
+                    decisions.add(String.format(Locale.ROOT, "%s 계속 보유: 종가 %.0f > 매수가 %.0f, 최고가 %.0f 대비 %.1f%% 하락 시 매도",
+                            p.symbol(), close, p.entryPrice(), p.peakPrice(), trailPct));
+                    continue;
+                }
                 orders.add(PendingOrder.sellAll(p.symbol(), "HOLD_PERIOD", day,
                         "보유 " + (state.dayIndex - p.entryDayIndex()) + "거래일"));
+                selling.add(p.symbol());
+            }
+        }
+        // S6 순위 교체: 매수 순위 상위 maxPositions 안에 남은 보유 종목은 계속 들고, 밖으로 나간 종목만 전량 매도.
+        // 순위가 하나도 없으면(일봉 누락 등) 전부 파는 대신 그대로 보유합니다.
+        if (config.exit().sellWhenOutOfRank() && !state.positions.isEmpty()) {
+            List<EntrySignal.Signal> ranked = entry.signals(view, universe.select(view, candidates));
+            Set<String> top = new HashSet<>();
+            for (EntrySignal.Signal s : ranked.subList(0, Math.min(config.sizing().maxPositions(), ranked.size()))) top.add(s.symbol());
+            if (top.isEmpty()) decisions.add("순위를 정할 종목이 없어 보유 유지");
+            for (Position p : state.positions.values()) {
+                if (top.isEmpty() || top.contains(p.symbol()) || selling.contains(p.symbol())) continue;
+                orders.add(PendingOrder.sellAll(p.symbol(), "RANK_OUT", day, "매수 순위 상위 " + config.sizing().maxPositions() + "종목 밖"));
                 selling.add(p.symbol());
             }
         }
@@ -223,6 +281,15 @@ public final class StrategyEngine {
         if (!allowNewEntries) {
             decisions.add("신규 매수 판단 생략(실행 조건 미충족)");
             return;
+        }
+        // T1 시장 추세: KOSPI가 이동평균 이하이거나 평균을 낼 일봉이 모자라면 새로 사지 않음
+        int marketMa = config.trend().marketMaDays();
+        if (marketMa > 0) {
+            Bar[] w = view.marketWindow(marketMa);
+            if (w == null || !Indicators.aboveAverage(w, marketMa)) {
+                decisions.add("신규 매수 없음: KOSPI " + (w == null ? marketMa + "일 평균을 낼 일봉 부족" : "종가가 " + marketMa + "일 평균 이하"));
+                return;
+            }
         }
         // 빈자리 = 최대 보유 종목 수 − 매도 후에도 남을 종목 수
         int kept = state.positions.size() - selling.size();
@@ -236,14 +303,17 @@ public final class StrategyEngine {
         List<EntrySignal.Signal> signals = entry.signals(view, picks);
         List<String> chosen = new ArrayList<>();
         Map<String, String> why = new HashMap<>();
+        int belowTrend = 0;  // 신호는 났지만 종목 추세 조건에서 빠진 수(판단 기록용)
         for (EntrySignal.Signal s : signals) {
             if (state.positions.containsKey(s.symbol())) continue;
+            if (!symbolInUptrend(view, s.symbol())) { belowTrend++; continue; }
             chosen.add(s.symbol());
             why.put(s.symbol(), s.rationale());
             if (chosen.size() >= slots) break;
         }
         decisions.add(String.format(Locale.ROOT, "후보 %d, 유니버스 %d, 신호 %d, 매수 %d",
-                candidates.size(), picks.size(), signals.size(), chosen.size()));
+                candidates.size(), picks.size(), signals.size(), chosen.size())
+                + (config.trend().symbolMaDays() > 0 ? ", 종목 추세 미달 " + belowTrend : ""));
         if (chosen.isEmpty()) return;
 
         // 매도 대금은 다음 날 시가에 들어오므로 오늘 종가로 추정합니다(비용은 체결 때 실제로 차감).

@@ -143,14 +143,14 @@ public class MarketDataCollectionService {
                 log.info("종목 마스터 {} {}: {}건", market, status, rows.size());
             }
         }
-        // 거래정지 여부는 종목 정보 API에만 있어 일봉 수집 대상(상장 보통주)만 200개씩 확인합니다.
+        // 거래정지 여부와 발행주식수는 종목 정보 API에만 있어 일봉 수집 대상(상장 보통주)만 200개씩 확인합니다.
         List<String> targets = stockMasterMapper.findCandleTargets();
         for (int i = 0; i < targets.size(); i += 200) {
             checkStop(job);
             List<String> batch = targets.subList(i, Math.min(targets.size(), i + 200));
             List<TossStockDetail> details = call(job, () -> stockInfo.getStocks(batch));
             for (TossStockDetail detail : details) {
-                stockMasterMapper.updateTradingSuspended(detail.symbol(), detail.krxTradingSuspended());
+                stockMasterMapper.updateDetail(detail.symbol(), detail.krxTradingSuspended(), detail.sharesOutstanding());
             }
         }
     }

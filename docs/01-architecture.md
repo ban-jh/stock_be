@@ -122,12 +122,12 @@ Mapper XML은 classpath:mapper/**/*.xml에서 탐색하며 underscore 컬럼명�
 - `GET /api/market-data/summary` → 시장·상태별 종목 수, 일봉 보유 범위(종목/지수)
 - 개발용: `MARKET_DATA_COLLECT_ON_START=STOCKS,INDICES,CANDLES`이면 기동 직후 수집을 시작합니다(기본 꺼짐).
 
-엔진은 `engine` 패키지이며 docs/설계/04-backtest.md를 기준으로 합니다. `MarketDataView`(기준일까지의 데이터만 노출), `UniverseSelector`, `EntrySignal`, 손절·보유 기간 매도(`StrategyEngine` 안의 ExitRule), `PositionSizer`, `FillModel`, `CostModel`, `EngineState`(현금·보유·대기 주문, 설계의 Portfolio)로 나누고, 하루 처리 `StrategyEngine.processDay`를 백테스트(`BacktestRunner`)와 5단계 PAPER(`trading.service.PaperRunService`)가 함께 씁니다. 전략 설정은 `StrategyConfigValidator`가 schemaVersion 1 규칙으로 검사합니다. 테이블은 dbscript/02_schema_market_data.sql(aim_stock_master, aim_daily_candle, aim_backtest_run/trade/equity)과 03_schema_trading.sql(cost_mode, realized_pnl 추가)에 있습니다.
+엔진은 `engine` 패키지이며 docs/설계/04-backtest.md를 기준으로 합니다. `MarketDataView`(기준일까지의 데이터만 노출), `UniverseSelector`, `EntrySignal`, 손절·보유 기간·최고가 대비 하락 매도(`StrategyEngine` 안의 ExitRule), `PositionSizer`, `FillModel`, `CostModel`, `EngineState`(현금·보유·대기 주문, 설계의 Portfolio)로 나누고, 하루 처리 `StrategyEngine.processDay`를 백테스트(`BacktestRunner`)와 5단계 PAPER(`trading.service.PaperRunService`)가 함께 씁니다. 전략 설정은 `StrategyConfigValidator`가 schemaVersion 1 규칙으로 검사합니다. 테이블은 dbscript/02_schema_market_data.sql(aim_stock_master, aim_daily_candle, aim_backtest_run/trade/equity)과 03_schema_trading.sql(cost_mode, realized_pnl 추가)에 있습니다.
 
 - `POST /api/backtests` `{strategyCode, strategyVersion, startDate, endDate, segment: FULL|TRAIN|TEST, costMode: ZERO|BASE|DOUBLE, initialCash?}` → 202, 실행 요약(status RUNNING). 한 번에 하나만 실행(실행 중이면 409). TRAIN은 기간 거래일의 앞 70%, TEST는 뒤 30%. initialCash 기본 1,000만 원(가상). 같은 데이터로 비용 0·기본·2배를 함께 돌려 민감도를 저장하고, 요청한 비용 설정의 거래·일별 자산만 상세로 저장
 - `GET /api/backtests` → 최근 100건 요약(status RUNNING/SUCCEEDED/FAILED, metrics: totalReturn, annualReturn, maxDrawdown, volatility, sharpe, winRate, averageProfit, tradeCount, turnover, totalCost 등, benchmarkReturn=KOSPI)
 - `GET /api/backtests/{runId}` → 요약 + equity, trades, sensitivity, config(실행 당시 설정 사본), dataNotes(생존 편향 메모, 후보·데이터 종목 수, 사용한 비용)
-- 거래일 달력과 비교 기준은 KOSPI 지수 일봉. 판단은 t일 종가, 체결은 t+1일 시가, 손절은 저가 기준 손절가(갭 하락이면 시가), 마지막 날 보유분은 종가로 정리(END_OF_TEST). 서버 재시작 시 RUNNING 실행은 FAILED로 정리
+- 거래일 달력과 비교 기준은 KOSPI 지수 일봉. 판단은 t일 종가, 체결은 t+1일 시가, 손절은 저가 기준 손절가(갭 하락이면 시가), 최고가 대비 하락 매도는 거래 사유 TRAILING_STOP, 마지막 날 보유분은 종가로 정리(END_OF_TEST). 거래량 0인 날은 거래 없음으로 봄. 시장 추세 조건은 같은 KOSPI 일봉을 `MarketDataView`에 따로 넣어 계산. 서버 재시작 시 RUNNING 실행은 FAILED로 정리
 
 ## 4·5·6단계 PAPER 가상매매 (2026-12-15, `risk`, `trading`)
 

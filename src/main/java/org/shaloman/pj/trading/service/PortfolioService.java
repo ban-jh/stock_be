@@ -86,11 +86,12 @@ public class PortfolioService {
     /**
      * 보유 종목(화면 계약 Holding). 현재가 = 저장된 마지막 일봉 종가(priceDate에 날짜), 일봉이 없으면 평균단가.
      * 비중 = 평가액 ÷ (현금 + 전체 평가액), 손절가 = 평균단가 × (1 − 손절%).
+     * 계속 보유 상태(S4)이면 매수 후 최고가 × (1 − trailingStopPct%)와 비교해 높은 쪽(먼저 닿는 값)을 보여 줍니다.
      */
     public List<Map<String, Object>> holdings(String mode) {
         InvestmentPlan plan = plan(mode);
         PaperState st = mapper.findState(plan.planId);
-        Double stopPct = stopLossPct(plan);
+        StrategyConfig.Exit exit = exitRule(plan);
         List<PaperPosition> positions = mapper.findPositions(plan.planId);
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal total = st.cash;
@@ -111,7 +112,7 @@ public class PortfolioService {
             h.put("evaluationProfit", scale(profit));
             h.put("evaluationProfitRate", rate(price.subtract(p.entryPrice), p.entryPrice));
             h.put("boughtOn", p.entryDate);
-            h.put("stopPrice", stopPct == null || stopPct <= 0 ? null : p.entryPrice.multiply(BigDecimal.valueOf(1 - stopPct / 100)).setScale(0, RoundingMode.HALF_UP));
+            h.put("stopPrice", stopPrice(p, exit));
             h.put("source", "SYSTEM");
             rows.add(h);
         }
@@ -159,13 +160,23 @@ public class PortfolioService {
         public NoPlanException() { super("PAPER 운용 계획이 아직 없습니다. 매매 예약에서 운용 계획을 먼저 만드세요."); }
     }
 
-    /** 계획 전략의 손절%. 전략을 읽을 수 없으면 null(손절가 칸을 비움, 조회 화면은 계속 보여 줌). */
-    private Double stopLossPct(InvestmentPlan plan) {
+    /** 지금 적용 중인 매도 기준가(원, 정수 반올림). 손절·최고가 대비 하락을 모두 쓰지 않으면 null. 계산은 엔진의 checkStops와 같습니다. */
+    private static BigDecimal stopPrice(PaperPosition p, StrategyConfig.Exit exit) {
+        if (exit == null) return null;
+        double loss = exit.stopLossPct() > 0 ? p.entryPrice.doubleValue() * (1 - exit.stopLossPct() / 100) : 0;
+        double trail = p.trailingActive && p.peakPrice != null && exit.trailingStopPct() > 0
+                ? p.peakPrice.doubleValue() * (1 - exit.trailingStopPct() / 100) : 0;
+        double price = Math.max(loss, trail);
+        return price <= 0 ? null : BigDecimal.valueOf(price).setScale(0, RoundingMode.HALF_UP);
+    }
+
+    /** 계획 전략의 매도 규칙. 전략을 읽을 수 없으면 null(손절가 칸을 비움, 조회 화면은 계속 보여 줌). */
+    private StrategyConfig.Exit exitRule(InvestmentPlan plan) {
         StrategyVersion v = strategies.findByCodeAndVersion(plan.strategyCode, plan.strategyVersion);
         if (v == null) return null;
         try {
             StrategyConfig c = StrategyConfigValidator.parse(json.readTree(v.getConfigJson()));
-            return c.exit().stopLossPct();
+            return c.exit();
         } catch (RuntimeException e) {
             return null;
         }

@@ -23,6 +23,10 @@ public class PaperPosition {
     public LocalDate entryDate;
     /** 첫 매수 체결일의 거래일 순번(보유 기간 계산용). */
     public Integer entryDayIndex;
+    /** 매수 후 최고가(원, 소수 8자리). 최고가 대비 하락 매도(S4) 기준. 04 스크립트 적용 전에 저장된 행은 null. */
+    public BigDecimal peakPrice;
+    /** 보유 기간이 찼지만 상승 중이라 계속 보유하는 상태인지(S4). */
+    public boolean trailingActive;
     /** 누가 만든 보유인지. 지금은 SYSTEM(가상매매)만. 토스 앱 직접 매매 구분(10단계)을 위한 자리. */
     public String source;
 }

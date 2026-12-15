@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * 새로 살 종목에 돈을 나눕니다. M1 같은 금액(EQUAL_WEIGHT)은 예산을 종목 수로 똑같이 나누고, 아래는 M2 설명입니다.
+ * <p>
  * M2 변동성 반비례 배분입니다. 많이 흔들리는 종목에는 적게, 덜 흔들리는 종목에는 많이 배분해
  * 종목마다 위험이 비슷해지도록 합니다.
  * <pre>
@@ -28,11 +30,12 @@ public final class PositionSizer {
     public Map<String, Double> allocate(List<String> symbols, Map<String, Double> volatility, double budget, double equity) {
         Map<String, Double> out = new LinkedHashMap<>();
         if (symbols.isEmpty() || budget <= 0) return out;
+        boolean equal = "EQUAL_WEIGHT".equals(rule.type());
         double inv = 0;  // Σ(1/σ)
         for (String s : symbols) inv += 1 / volatility.get(s);
         double cap = equity * rule.maxPositionWeight();
         for (String s : symbols) {
-            double amount = Math.min(budget * (1 / volatility.get(s)) / inv, cap);
+            double amount = Math.min(equal ? budget / symbols.size() : budget * (1 / volatility.get(s)) / inv, cap);
             if (amount > 0) out.put(s, amount);
         }
         return out;

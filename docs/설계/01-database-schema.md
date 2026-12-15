@@ -1,7 +1,7 @@
 # 1단계 산출물: 핵심 데이터베이스 설계
 
 - 상태: 설계 초안 (7절 2026-12-15 추가)
-- 기준 DDL: dbscript/01_schema_core.sql, 02_schema_market_data.sql, 03_schema_trading.sql
+- 기준 DDL: dbscript/01_schema_core.sql, 02_schema_market_data.sql, 03_schema_trading.sql, 04_schema_trailing_stop.sql, 05_schema_shares_outstanding.sql(`aim_stock_master.shares_outstanding`: 수집 시점 발행주식수, 과거 이력 아님)
 - DBMS: MariaDB / InnoDB / utf8mb4
 - 작성일: 2026-11-25
 
@@ -210,7 +210,7 @@ erDiagram
 | aim_backtest_trade + `realized_pnl` | 매도만 값 | 거래별 실현손익 |
 | aim_investment_plan | idempotency_key UNIQUE, mode PAPER/LIVE, strategy_code·version, start/end_date, investment_amount > 0, loss_limit_rate (0,1), status SCHEDULED/ACTIVE/STOPPED/ENDED, stop_reason, `active_slot` UNIQUE(진행 중일 때만 mode) | 운용 계획, 모드당 진행 계획 1개 |
 | aim_paper_state | PK plan_id(FK), cash, day_index, last_processed_date, pending_json(JSON) | PAPER 계좌 현금·판단일 계산·다음 날 체결할 주문 |
-| aim_paper_position | PK(plan_id, symbol), quantity > 0, entry_price(슬리피지 반영 평균 매수가), entry_cost(매수 금액+수수료), entry_date, entry_day_index | PAPER 보유 |
+| aim_paper_position | PK(plan_id, symbol), quantity > 0, entry_price(슬리피지 반영 평균 매수가), entry_cost(매수 금액+수수료), entry_date, entry_day_index, peak_price(매수 후 최고가, NULL이면 매수가로 봄)·trailing_active(계속 보유 상태, 기본 FALSE)는 04 스크립트 | PAPER 보유 |
 | aim_paper_order | order_id, plan_id, execution_id(FK), symbol, side, budget, reason ENTRY/HOLD_PERIOD/MANUAL, rationale, decided_on, status DECIDED/FILLED/CANCELLED/CARRIED, status_reason | 판단(주문)과 상태 |
 | aim_paper_fill | fill_id, plan_id, execution_id(FK), trade_date, quantity, price, commission, tax, realized_pnl, reason, limit_down_flag, rationale | 체결(전량 체결, 부분 체결 없음) |
 | aim_paper_equity | PK(plan_id, trade_date), cash, holdings_value, total_equity, benchmark_value(KOSPI) | 일별 자산 |

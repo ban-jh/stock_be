@@ -16,7 +16,7 @@ import java.time.LocalDate;
  * @param side      BUY 또는 SELL
  * @param budget    매수 예산(원). 매도는 0
  * @param quantity  매도 수량. 0이면 전량. 매수는 0
- * @param reason    ENTRY(매수 신호), HOLD_PERIOD(보유 기간 만료), MANUAL(사용자 수동 예약)
+ * @param reason    ENTRY(매수 신호), HOLD_PERIOD(보유 기간 만료), RANK_OUT(순위 밖 교체 매도), MANUAL(사용자 수동 예약)
  * @param decidedOn 주문을 정한 날(판단일). 수동 주문은 예약일
  * @param rationale 사람이 읽는 판단 근거(신호 값, 순위 등)
  * @param ref       저장소의 주문·예약 ID(문자열). 엔진은 쓰지 않고 그대로 돌려줍니다

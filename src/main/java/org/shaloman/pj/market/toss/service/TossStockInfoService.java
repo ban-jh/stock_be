@@ -6,6 +6,7 @@ import org.shaloman.pj.market.toss.client.TossApiClient;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +53,8 @@ public class TossStockInfoService {
             JsonNode kr = row.get("koreanMarketDetail");
             rows.add(new TossStockDetail(required(row, "symbol"), required(row, "name"), text(row, "market"),
                     text(row, "securityType"), bool(row.get("isCommonShare")), text(row, "status"),
-                    kr == null || kr.isNull() ? null : bool(kr.get("krxTradingSuspended"))));
+                    kr == null || kr.isNull() ? null : bool(kr.get("krxTradingSuspended")),
+                    decimal(text(row, "sharesOutstanding"))));
         }
         return List.copyOf(rows);
     }
@@ -87,6 +89,15 @@ public class TossStockInfoService {
     private static String text(JsonNode row, String field) {
         JsonNode value = row == null ? null : row.get(field);
         return value == null || value.isNull() || value.asText().isBlank() ? null : value.asText();
+    }
+
+    /** 문자열 숫자를 변환합니다. 값이 없거나 숫자가 아니면 null(임의 값으로 채우지 않음). */
+    private static BigDecimal decimal(String value) {
+        try {
+            return value == null ? null : new BigDecimal(value);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 
     private static Boolean bool(JsonNode value) {

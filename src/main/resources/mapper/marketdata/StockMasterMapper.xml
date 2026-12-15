@@ -17,8 +17,9 @@
    common_share=VALUES(common_share),listing_status=VALUES(listing_status),
    trading_suspended=COALESCE(VALUES(trading_suspended),trading_suspended),fetched_at=CURRENT_TIMESTAMP(3)
  </insert>
- <update id="updateTradingSuspended">
-  UPDATE aim_stock_master SET trading_suspended=#{suspended} WHERE market_code='KR' AND symbol=#{symbol}
+ <update id="updateDetail">
+  UPDATE aim_stock_master SET trading_suspended=#{suspended},
+   shares_outstanding=COALESCE(#{shares},shares_outstanding) WHERE market_code='KR' AND symbol=#{symbol}
  </update>
  <select id="findCandleTargets" resultType="string">
   SELECT symbol FROM aim_stock_master

@@ -30,7 +30,10 @@ public final class EntrySignal {
     public List<Signal> signals(MarketDataView view, List<UniverseSelector.Pick> universe) {
         List<Signal> out = new ArrayList<>();
         for (UniverseSelector.Pick p : universe) {
-            Signal s = evaluate(view, p.symbol());
+            // B6 거래대금 순위: 신호 조건 없이 모두 통과시키고 평균 거래대금이 큰 순서로 정렬
+            Signal s = rule.type() == StrategyConfig.EntryType.LIQUIDITY_RANK
+                    ? new Signal(p.symbol(), p.avgTradingValue(), String.format(Locale.ROOT, "평균 거래대금 %.0f억 원", p.avgTradingValue() / 1e8))
+                    : evaluate(view, p.symbol());
             if (s != null) out.add(s);
         }
         out.sort(Comparator.comparingDouble(Signal::score).reversed().thenComparing(Signal::symbol));
@@ -40,6 +43,7 @@ public final class EntrySignal {
     /** 한 종목의 신호. 신호가 없거나 데이터가 모자라면 null. */
     Signal evaluate(MarketDataView view, String symbol) {
         return switch (rule.type()) {
+            case LIQUIDITY_RANK -> throw new IllegalStateException("거래대금 순위는 signals()에서 처리합니다");
             case MOMENTUM -> momentum(view, symbol);
             case BREAKOUT -> breakout(view, symbol);
             case OVERSOLD_RSI -> oversold(view, symbol);

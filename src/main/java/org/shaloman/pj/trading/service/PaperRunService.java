@@ -179,7 +179,8 @@ public class PaperRunService {
         Map<String, String> load = new LinkedHashMap<>(data.commonStocks(false));
         for (PaperPosition p : trading.findPositions(plan.planId)) load.putIfAbsent(p.symbol, p.exchangeCode);
         LocalDate dataFrom = data.tradingDaysBefore(days.get(0), config.warmupDays());
-        MarketDataView view = new MarketDataView(data.series(load, dataFrom, days.get(days.size() - 1)));
+        MarketDataView view = new MarketDataView(data.series(load, dataFrom, days.get(days.size() - 1)),
+                data.marketSeries(dataFrom, days.get(days.size() - 1)));
         List<String> candidateList = new ArrayList<>(candidates.keySet());
 
         EngineState state = restore(st, plan.planId);
@@ -342,7 +343,8 @@ public class PaperRunService {
         s.dayIndex = st.dayIndex;
         for (PaperPosition p : trading.findPositions(planId)) {
             s.positions.put(p.symbol, new Position(p.symbol, p.exchangeCode, p.quantity, p.entryPrice.doubleValue(),
-                    p.entryCost.doubleValue(), p.entryDate, p.entryDayIndex));
+                    p.entryCost.doubleValue(), p.entryDate, p.entryDayIndex,
+                    (p.peakPrice == null ? p.entryPrice : p.peakPrice).doubleValue(), p.trailingActive));
         }
         s.pending.addAll(json.readValue(st.pendingJson, new TypeReference<List<PendingOrder>>() {}));
         return s;
@@ -373,6 +375,8 @@ public class PaperRunService {
                 r.entryCost = money(p.entryCost(), 4);
                 r.entryDate = p.entryDate();
                 r.entryDayIndex = p.entryDayIndex();
+                r.peakPrice = money(p.peakPrice(), 8);
+                r.trailingActive = p.trailing();
                 r.source = "SYSTEM";
                 rows.add(r);
             }

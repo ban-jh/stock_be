@@ -9,6 +9,7 @@ import java.util.Locale;
 /**
  * 전략 설정 JSON(schemaVersion 1)의 필수 키와 값 범위를 검사합니다. 틀린 곳을 모두 모아 한 번에 알려 줍니다.
  * 숫자 기본값을 채우지 않습니다. 수수료·세율 같은 값은 사용자가 확인해 넣어야 합니다.
+ * 예외는 나중에 추가한 {@code exit.trailingStopPct}, {@code exit.takeProfitPct}, {@code universe}의 {@code maxPriceKrw}·{@code liquidityTopCount}·{@code symbols}·{@code exchange}, {@code exit.sellWhenOutOfRank}와 {@code trend} 묶음입니다. 없으면 사용 안 함으로 읽어 이미 저장된 버전의 동작을 바꾸지 않습니다.
  * <p>
  * 범위는 "명백히 잘못된 값"을 막기 위한 넓은 한계이며 권장값이 아닙니다(예: 수수료율 5% 이상은 입력 실수로 봄).
  * 전략 저장({@code StrategyService.create}), 백테스트 실행, PAPER 실행 때마다 같은 검사를 거칩니다.
@@ -44,7 +45,7 @@ public final class StrategyConfigValidator {
         int schemaVersion = integer(root, "schemaVersion", 1, 1);
         String market = text(root, "market");
         if (market != null && !"KR".equals(market)) errors.add("market은 KR만 지원합니다");
-        int rebalance = integer(root, "rebalanceEveryTradingDays", 1, 20);
+        int rebalance = integer(root, "rebalanceEveryTradingDays", 1, 250);
 
         JsonNode u = object(root, "universe");
         StrategyConfig.Universe universe = new StrategyConfig.Universe(
@@ -52,7 +53,17 @@ public final class StrategyConfigValidator {
                 number(u, "universe.minAvgTradingValueKrw", 0, 1e13, true),
                 integer(u, "universe.volatilityLookbackDays", 2, 250),
                 integer(u, "universe.universeSize", 1, 500),
-                bool(u, "universe.excludeZeroVolumeDays"));
+                bool(u, "universe.excludeZeroVolumeDays"),
+                u == null || !u.has("maxPriceKrw") ? 0 : number(u, "universe.maxPriceKrw", 0, 1e8, true),
+                u == null || !u.has("liquidityTopCount") ? 0 : integer(u, "universe.liquidityTopCount", 0, 3000),
+                symbols(u), exchange(u));
+
+        // 선택 묶음: trend가 아예 없으면 추세 조건 없음. 있으면 두 값 모두 필요(0 = 그 조건만 사용 안 함)
+        StrategyConfig.Trend trend = StrategyConfig.Trend.NONE;
+        if (root.has("trend")) {
+            JsonNode t = object(root, "trend");
+            trend = new StrategyConfig.Trend(integer(t, "trend.marketMaDays", 0, 250), integer(t, "trend.symbolMaDays", 0, 250));
+        }
 
         JsonNode e = object(root, "entry");
         StrategyConfig.EntryType type = null;
@@ -61,7 +72,7 @@ public final class StrategyConfigValidator {
             try {
                 type = StrategyConfig.EntryType.valueOf(typeText.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException ex) {
-                errors.add("entry.type은 MOMENTUM, BREAKOUT, OVERSOLD_RSI, MOMENTUM_AND_BREAKOUT 중 하나여야 합니다");
+                errors.add("entry.type은 MOMENTUM, BREAKOUT, OVERSOLD_RSI, MOMENTUM_AND_BREAKOUT, LIQUIDITY_RANK 중 하나여야 합니다");
             }
         }
         // 신호 종류에 필요한 값만 필수로 검사하고, 쓰지 않는 값은 0으로 둠
@@ -82,12 +93,23 @@ public final class StrategyConfigValidator {
 
         JsonNode x = object(root, "exit");
         StrategyConfig.Exit exit = new StrategyConfig.Exit(
-                integer(x, "exit.holdTradingDays", 1, 250),
-                number(x, "exit.stopLossPct", 0, 100, true));
+                integer(x, "exit.holdTradingDays", 0, 250),
+                number(x, "exit.stopLossPct", 0, 100, true),
+                // 선택 항목: 키가 아예 없을 때만 0(사용 안 함). 값이 있으면 다른 숫자와 똑같이 검사
+                x == null || !x.has("trailingStopPct") ? 0 : numberBelow(x, "exit.trailingStopPct", 0, 100),
+                x == null || !x.has("takeProfitPct") ? 0 : number(x, "exit.takeProfitPct", 0, 1000, true),
+                x != null && x.has("sellWhenOutOfRank") && bool(x, "exit.sellWhenOutOfRank"));
+        // 기간 제한이 없을 때의 모순: S4는 보유 기간이 차야 시작하고, 손절·목표 수익·순위 교체도 없으면 영원히 팔 수 없음
+        if (x != null && x.has("holdTradingDays") && exit.holdTradingDays() == 0) {
+            if (exit.trailingStopPct() > 0) errors.add("exit.trailingStopPct는 holdTradingDays가 1 이상일 때만 쓸 수 있습니다");
+            if (exit.stopLossPct() == 0 && exit.takeProfitPct() == 0 && !exit.sellWhenOutOfRank()) {
+                errors.add("보유 기간 제한이 없으면 exit.takeProfitPct나 exit.stopLossPct가 0보다 크거나 exit.sellWhenOutOfRank가 true여야 합니다");
+            }
+        }
 
         JsonNode s = object(root, "sizing");
         String sizingType = text(s, "sizing.type");
-        if (sizingType != null && !"INVERSE_VOLATILITY".equals(sizingType)) errors.add("sizing.type은 INVERSE_VOLATILITY만 지원합니다");
+        if (sizingType != null && !"INVERSE_VOLATILITY".equals(sizingType) && !"EQUAL_WEIGHT".equals(sizingType)) errors.add("sizing.type은 INVERSE_VOLATILITY 또는 EQUAL_WEIGHT여야 합니다");
         double maxWeight = number(s, "sizing.maxPositionWeight", 0, 1, false);
         // number()가 범위 밖일 때도 0을 돌려주므로, 값이 있는데 0이면 따로 알려 줌(중복 메시지가 나올 수 있음)
         if (maxWeight == 0 && s != null && s.has("maxPositionWeight")) errors.add("sizing.maxPositionWeight는 0보다 커야 합니다");
@@ -102,7 +124,7 @@ public final class StrategyConfigValidator {
                 numberBelow(c, "costs.sellTaxRateKosdaq", 0, 0.05),
                 number(c, "costs.slippageBps", 0, 500, true));
 
-        return new StrategyConfig(schemaVersion, market, rebalance, universe, entry, exit, sizing, costs);
+        return new StrategyConfig(schemaVersion, market, rebalance, universe, trend, entry, exit, sizing, costs);
     }
 
     /** 최상위 묶음(universe, entry 등). 없으면 오류를 남기고 null(하위 항목 검사는 건너뜀). */
@@ -128,6 +150,31 @@ public final class StrategyConfigValidator {
             return null;
         }
         return node;
+    }
+
+    /** 선택 항목 universe.exchange: KOSPI 또는 KOSDAQ. 없거나 빈 문자열이면 둘 다 대상. */
+    private String exchange(JsonNode universe) {
+        if (universe == null || !universe.has("exchange")) return "";
+        String v = text(universe, "universe.exchange");
+        if (v == null) return "";
+        if (!v.isEmpty() && !"KOSPI".equals(v) && !"KOSDAQ".equals(v)) errors.add("universe.exchange는 KOSPI, KOSDAQ 또는 빈 문자열이어야 합니다");
+        return v;
+    }
+
+    /** 선택 항목 universe.symbols: 영문 대문자·숫자 6자리 종목코드 배열(최대 200개, 중복 불가). 없으면 빈 목록(전체 종목 대상). */
+    private List<String> symbols(JsonNode universe) {
+        if (universe == null || !universe.has("symbols")) return List.of();
+        JsonNode n = universe.get("symbols");
+        List<String> out = new ArrayList<>();
+        boolean ok = n.isArray() && n.size() <= 200;
+        if (ok) {
+            for (JsonNode s : n) {
+                if (!s.isString() || !s.asString().matches("[0-9A-Z]{6}") || out.contains(s.asString())) { ok = false; break; }
+                out.add(s.asString());
+            }
+        }
+        if (!ok) errors.add("universe.symbols는 중복 없는 6자리 종목코드 배열(최대 200개)이어야 합니다");
+        return List.copyOf(out);
     }
 
     /** 문자열 값. */

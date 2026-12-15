@@ -22,6 +22,18 @@ public final class FillModel {
     public double sellPrice(double raw) { return raw * (1 - slip); }
 
     /**
+     * 목표 수익 매도(S5) 발동 여부와 체결가를 계산합니다.
+     *
+     * @param bar         오늘 일봉
+     * @param targetPrice 목표가(원)
+     * @return 체결가(슬리피지 반영). 시가가 이미 목표가 이상이면 시가, 장중에 닿으면 목표가. 고가가 목표가보다 낮으면 {@code NaN}
+     */
+    public double targetFill(Bar bar, double targetPrice) {
+        if (bar.high() < targetPrice) return Double.NaN;
+        return sellPrice(Math.max(bar.open(), targetPrice));
+    }
+
+    /**
      * 손절 발동 여부와 체결가를 계산합니다.
      *
      * @param bar       오늘 일봉

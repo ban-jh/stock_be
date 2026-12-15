@@ -16,10 +16,17 @@ import java.util.Optional;
 public final class MarketDataView {
     /** 종목코드 → 일봉 묶음(읽기 전용). */
     private final Map<String, SymbolSeries> series;
+    /** 시장 지수(KOSPI) 일봉. 추세 조건(T1)에만 쓰며, 넣지 않았으면 null. 종목 목록({@link #symbols})에는 나오지 않습니다. */
+    private final SymbolSeries market;
     /** 지금 기준일. moveTo 전에는 null이며 그때는 어떤 데이터도 보이지 않습니다. */
     private LocalDate asOf;
 
-    public MarketDataView(Collection<SymbolSeries> all) {
+    /** 시장 지수 없이 만듭니다. 시장 추세 조건을 쓰는 전략이면 항상 "추세 아님"이 됩니다. */
+    public MarketDataView(Collection<SymbolSeries> all) { this(all, null); }
+
+    /** @param market 시장 지수 일봉(없으면 null) */
+    public MarketDataView(Collection<SymbolSeries> all, SymbolSeries market) {
+        this.market = market;
         Map<String, SymbolSeries> m = new LinkedHashMap<>();
         for (SymbolSeries s : all) m.put(s.symbol(), s);
         this.series = Collections.unmodifiableMap(m);
@@ -45,12 +52,15 @@ public final class MarketDataView {
         return s == null ? null : s.exchange();
     }
 
-    /** 기준일 당일 일봉. 그날 거래가 없으면(거래정지 등) 비어 있습니다. 체결·손절 판단에 씁니다. */
+    /**
+     * 기준일 당일 일봉. 그날 거래가 없으면 비어 있습니다. 체결·손절 판단에 씁니다.
+     * 토스는 거래정지일에도 직전 종가로 채운 거래량 0 일봉을 주므로, 일봉이 있어도 거래량이 0이면 거래가 없던 것으로 봅니다.
+     */
     public Optional<Bar> today(String symbol) {
         SymbolSeries s = series.get(symbol);
         if (s == null || asOf == null) return Optional.empty();
         int i = s.lastIndexOnOrBefore(asOf);
-        return i >= 0 && s.get(i).date().equals(asOf) ? Optional.of(s.get(i)) : Optional.empty();
+        return i >= 0 && s.get(i).date().equals(asOf) && s.get(i).volume() > 0 ? Optional.of(s.get(i)) : Optional.empty();
     }
 
     /**
@@ -69,7 +79,15 @@ public final class MarketDataView {
      * @return 기준일 당일 일봉이 없거나(그날 거래 없음 → 판단 대상 아님) 개수가 모자라면 null
      */
     public Bar[] window(String symbol, int count) {
-        SymbolSeries s = series.get(symbol);
+        Bar[] w = window(series.get(symbol), count);
+        return w == null || w[count - 1].volume() <= 0 ? null : w;  // 오늘 거래량 0 = 거래정지 등 → 판단 대상 아님
+    }
+
+    /** 기준일에 끝나는 시장 지수 일봉 count개. 지수가 없거나 개수가 모자라면 null. 지수는 거래량을 저장하지 않으므로 0이어도 씁니다. */
+    public Bar[] marketWindow(int count) { return window(market, count); }
+
+    /** 기준일 이후를 잘라 내는 공통 부분. 종목과 지수가 같은 규칙을 쓰게 합니다. */
+    private Bar[] window(SymbolSeries s, int count) {
         if (s == null || asOf == null || count <= 0) return null;
         int end = s.lastIndexOnOrBefore(asOf);
         if (end < 0 || !s.get(end).date().equals(asOf) || end + 1 < count) return null;

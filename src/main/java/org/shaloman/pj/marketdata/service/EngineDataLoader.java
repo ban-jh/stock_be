@@ -49,6 +49,15 @@ public class EngineDataLoader {
     }
 
     /**
+     * 시장 추세 조건용 KOSPI 일봉. 종가만 쓰므로 시가·고가·저가도 종가로 채우고 거래량은 0입니다(체결에는 쓰지 않음).
+     */
+    public SymbolSeries marketSeries(LocalDate from, LocalDate to) {
+        List<Bar> bars = new ArrayList<>();
+        indexCloses(BENCHMARK, from, to).forEach((d, c) -> bars.add(new Bar(d, c, c, c, c, 0)));
+        return new SymbolSeries(BENCHMARK, BENCHMARK, bars);
+    }
+
+    /**
      * day 이전(미포함) 거래일 중 n번째 앞 날짜입니다. 지표 준비 구간 시작일을 정할 때 씁니다.
      * 데이터가 n일보다 모자라면 있는 것 중 가장 오래된 날, 하나도 없으면 day.
      */
