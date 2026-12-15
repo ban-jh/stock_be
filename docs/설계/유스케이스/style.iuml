@@ -1,0 +1,13 @@
+' 승인 매매 유스케이스 그림의 공통 모양. 각 .puml이 !include로 읽습니다.
+' 색 규칙: 첫 조건 LightBlue, 다음 LightYellow, 주의 LightPink, 실패·중단 LightGreen.
+' 회색 상자는 사용자에게 보내는 메시지, 분홍 메모는 다른 그림으로 이동(goto)입니다.
+skinparam defaultFontName "Malgun Gothic"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ParticipantFontSize 16
+skinparam ParticipantFontStyle bold
+skinparam SequenceGroupBorderThickness 1.5
+skinparam SequenceGroupHeaderFontStyle bold
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow false
+hide footbox

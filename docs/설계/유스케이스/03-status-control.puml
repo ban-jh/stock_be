@@ -1,0 +1,87 @@
+@startuml 03-status-control
+!include style.iuml
+title • 현황 조회 · 한도 · 전체 중지 · 성적 (UC-08 ~ UC-11)
+
+actor "사용자" as U
+participant "텔레그램" as T
+participant "웹 화면" as W
+participant "AIM" as A
+participant "AIM DB" as D
+
+group 보유 현황과 수익 보기 (UC-08)
+  U -> T : 현황 명령
+  T -> A ++ : 현황 요청
+  A -> A : 등록된 사용자 확인
+  A -> D ++ : 가상 계좌, 보유 종목, 최근 시세 조회
+  D --> A -- : 조회 결과
+  alt#Gold #LightBlue 진행 중인 계획 있음
+    A --> T : 현황
+    T --> U : 현황
+    rnote right of T #LightGray
+      [메세지] [가상매매] 총액 #{총액}원 · 현금 #{현금}원
+      보유 #{종목 수}개 · 손익 #{손익}원 (#{시세 날짜} 종가 기준)
+    end rnote
+  else #LightYellow 진행 중인 계획 없음
+    A --> T : 안내
+    T --> U : 안내
+    rnote right of T #LightGray : [메세지] 진행 중인 가상 운용 계획이 없습니다.
+  end
+  deactivate A
+end
+
+group#Gold 한도 바꾸기 (UC-09, 웹에서만)
+  U -> W : 새 한도 입력
+  W -> A ++ : 한도 저장 요청
+  A -> A : 값 확인
+  alt#Gold #LightBlue 올바른 값
+    A -> D : 한도와 변경 이력 저장
+    A --> W : 저장 완료
+    W --> U : 저장 완료
+    rnote right of W #LightGray : [메세지] 저장했습니다. 이미 승인한 후보에도 새 한도를 적용합니다.
+  else #LightPink 잘못된 값
+    A --> W : 오류 이유
+    W --> U : 오류 이유
+  end
+  deactivate A
+end
+
+group#Red 전체 중지와 다시 시작 (UC-10)
+  alt#Gold #LightPink 텔레그램이나 웹에서 전체 중지
+    U -> T : 전체 중지 명령
+    T -> A ++ : 전체 중지 요청
+    note over W : 웹 버튼도 같은 처리
+    A -> A : 등록된 사용자 확인
+    A -> D : 전체 중지 켜기, 대기 후보와 체결 전 승인 취소
+    A --> T : 중지 완료
+    deactivate A
+    T --> U : 중지 완료
+    rnote right of T #LightGray : [메세지] 전체 중지했습니다. 후보 #{건수}건을 취소했습니다. 보유 종목은 팔지 않습니다.
+  else #LightYellow 텔레그램에서 다시 시작
+    U -> T : 다시 시작 명령
+    T -> A : 다시 시작 요청
+    A --> T : 거부
+    T --> U : 안내
+    rnote right of T #LightGray : [메세지] 다시 시작은 웹 화면에서만 할 수 있습니다.
+  else #LightBlue 웹에서 다시 시작
+    U -> W : 다시 시작
+    W -> A ++ : 다시 시작 요청
+    A -> D : 전체 중지 끄기 (취소된 후보는 되살리지 않음)
+    A --> W -- : 완료
+    W --> U : 완료
+  end
+end
+
+group 후보와 내 결정의 성적 돌아보기 (UC-11)
+  U -> W : 성적 화면 열기
+  W -> A ++ : 성적 요청
+  A -> D ++ : 승인 · 거절 · 만료 후보와 KOSPI 조회
+  D --> A -- : 조회 결과
+  A -> A : 같은 기간으로 비교 계산
+  A --> W -- : 비교 결과
+  W --> U : 비교 결과
+  rnote right of W #LightGray
+    [메세지] 거절 · 만료 후보의 수익은 "승인했다면"의 가정값입니다.
+    건수가 적으면 "아직 판단하기 이릅니다"를 표시합니다.
+  end rnote
+end
+@enduml

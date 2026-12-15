@@ -1,0 +1,46 @@
+@startuml 04-telegram-link
+!include style.iuml
+title • 텔레그램 계정 연결 (UC-12)
+
+actor "사용자" as U
+participant "텔레그램" as T
+participant "웹 화면" as W
+participant "AIM" as A
+participant "AIM DB" as D
+
+group 봇 준비 (사용자가 직접)
+  U -> T : 봇 만들기
+  T --> U : 봇 토큰 발급
+  U -> U : .env.properties에 넣고 암호화
+  rnote right of U #LightGray : 봇 토큰은 채팅 · 화면 · 문서 · 로그에 남기지 않음
+end
+
+group#Gold 연결 코드 확인
+  U -> W : 텔레그램 연결 시작
+  W -> A ++ : 연결 코드 요청
+  alt#Gold #LightPink 이미 연결된 계정이 있음
+    A --> W : 거부
+    W --> U : 안내
+    rnote right of W #LightGray : [메세지] 먼저 기존 연결을 끊어 주세요.
+  else #LightBlue 연결된 계정 없음
+    A -> D : 일회용 코드와 유효 시간 저장
+    A --> W : 연결 코드
+    W --> U : 연결 코드 표시
+    U -> T : 봇에게 코드 보내기
+    T -> A : 코드와 계정 전달
+    A -> A : 코드 · 유효 시간 · 개인 대화 여부 확인
+    alt#Gold #LightBlue 코드가 맞음
+      A -> D : 계정 등록, 코드 폐기
+      A --> T : 시험 메시지
+      T --> U : 시험 메시지
+      rnote right of T #LightGray : [메세지] AIM과 연결됐습니다. 이 계정의 응답만 처리합니다.
+    else #LightPink 코드가 틀림 · 시간 지남 · 단체 대화방
+      A -> D : 시도만 기록, 등록하지 않음
+      A --> T : 실패 안내
+      T --> U : 실패 안내
+      rnote right of T #LightGray : [메세지] 연결하지 못했습니다. 웹에서 새 코드를 받아 주세요.
+    end
+  end
+  deactivate A
+end
+@enduml

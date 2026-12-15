@@ -1,0 +1,73 @@
+@startuml 02-paper-fill
+!include style.iuml
+title • 재확인과 가상 체결 (UC-06, UC-07)
+
+actor "사용자" as U
+participant "텔레그램" as T
+participant "AIM" as A
+participant "AIM DB" as D
+participant "토스증권 API" as S
+
+group 체결 준비 (승인 다음 거래일 저녁)
+  A -> S ++ : 20:40 그날 일봉 요청
+  S --> A -- : 일봉 응답 (시가 포함)
+  A -> D ++ : 승인된 후보, 가상 계좌, 현재 한도 조회
+  D --> A -- : 조회 결과
+  A -> A : 실행 조건 다시 확인
+  alt#Gold #LightPink 전체 중지 · 실행 꺼짐 · 전략 변경
+    A -> D : 승인 취소 저장
+    A --> T : 취소 이유
+    T --> U : 취소 이유
+    rnote right of T #LightGray : [메세지] 승인한 주문을 취소했습니다. 이유: #{사유}
+  else #LightGreen 시세 없음
+    A -> D : 전체 중지, 체결하지 않음
+    A --> T : 중지 안내
+    T --> U : 중지 안내
+    rnote right of T #LightGray : [메세지] 시세를 확인할 수 없어 주문하지 않았습니다.
+  else #LightBlue 정상
+    note over A, D #LightPink : 아래 "주문별 재확인"으로 진행
+  end
+end
+
+group#Gold 주문별 재확인과 가상 체결 (UC-06, 매도 먼저 → 매수)
+  loop 승인된 후보마다
+    A -> A : 시가 · 가격 변동 · 한도 · 현금 확인
+    alt#Gold #LightPink 시가 없음 (거래정지 등)
+      A -> D : "주문 안 함" 저장
+      A --> T : 주문하지 않은 이유
+      T --> U : 주문하지 않은 이유
+      rnote right of T #LightGray : [메세지] #{종목명}: 그날 거래가 없어 주문하지 않았습니다.
+    else #LightYellow 매수이고 시가가 기준보다 3% 넘게 오름
+      A -> D : "주문 안 함" 저장
+      A --> T : 주문하지 않은 이유
+      T --> U : 주문하지 않은 이유
+      rnote right of T #LightGray : [메세지] #{종목명}: 가격이 #{변동률}% 올라 사지 않았습니다.
+    else #LightYellow 매수이고 한도 초과 · 현금 부족 · 1주도 못 삼
+      A -> D : "주문 안 함" 저장
+      A --> T : 주문하지 않은 이유
+      T --> U : 주문하지 않은 이유
+      rnote right of T #LightGray : [메세지] #{종목명}: #{사유}(으)로 사지 않았습니다.
+    else #LightBlue 모두 통과
+      A -> A : 시가 + 비용 · 슬리피지로 가상 체결 계산
+      A -> D ++ : 체결과 가상 계좌 변경을 함께 저장
+      D --> A -- : 저장 완료 (같은 후보는 한 번만)
+      A --> T : 체결 결과
+      T --> U : 체결 결과
+      rnote right of T #LightGray
+        [메세지] [가상매매] #{종목명} #{수량}주 #{매수/매도} 체결
+        가격 #{체결가}원 · 비용 #{비용}원 · 남은 현금 #{현금}원
+        실현 손익 #{손익}원 (매도일 때만)
+      end rnote
+    end
+  end
+end
+
+group#Red 알림 전송 실패 (UC-07)
+  A -> T : 결과 알림
+  T --> A : 전송 실패
+  A -> D : 체결 기록은 그대로 두고 알림만 다시 보낼 목록에 저장
+  A -> T : 다시 전송
+  T --> U : 결과 알림
+end
+note over A, D #LightPink : [goto] 새 후보 생성은 01 후보 생성과 승인으로 이동
+@enduml
