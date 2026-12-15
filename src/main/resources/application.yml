@@ -51,6 +51,6 @@ stock:
     rate-limit-wait-minutes: 1,2,5,10,30
   execution:
     mode: PAPER
-    enabled: false
+    # 실행 사용 여부는 DB 설정 execution.enabled(시스템 관리 화면)로 켜고 끕니다.
   ai:
     monthly-call-limit: 0

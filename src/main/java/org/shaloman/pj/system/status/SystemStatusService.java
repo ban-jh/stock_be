@@ -6,6 +6,7 @@ import org.shaloman.pj.market.toss.config.TossApiProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.shaloman.pj.system.setting.SettingService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -23,20 +24,19 @@ public class SystemStatusService {
     private final TossApiProperties toss;
     private final AiUsageService aiUsage;
     private final String executionMode;
-    private final boolean executionEnabled;
+    private final SettingService settings;
     private final int aiMonthlyCallLimit;
     private final int historyYears;
 
-    public SystemStatusService(JdbcTemplate jdbc, TossApiProperties toss, AiUsageService aiUsage,
+    public SystemStatusService(JdbcTemplate jdbc, SettingService settings, TossApiProperties toss, AiUsageService aiUsage,
                                @Value("${stock.execution.mode:PAPER}") String executionMode,
-                               @Value("${stock.execution.enabled:false}") boolean executionEnabled,
                                @Value("${stock.ai.monthly-call-limit:0}") int aiMonthlyCallLimit,
                                @Value("${stock.market-data.history-years:3}") int historyYears) {
         this.jdbc = jdbc;
         this.toss = toss;
         this.aiUsage = aiUsage;
         this.executionMode = executionMode;
-        this.executionEnabled = executionEnabled;
+        this.settings = settings;
         this.aiMonthlyCallLimit = aiMonthlyCallLimit;
         this.historyYears = historyYears;
     }
@@ -59,7 +59,14 @@ public class SystemStatusService {
             log.warn("시스템 상태 확인 중 DB 조회 실패: {}", exception.getClass().getSimpleName());
         }
         boolean configured = notBlank(toss.clientId()) && notBlank(toss.clientSecret());
-        return new SystemStatus(executionMode, executionEnabled, toss.enabled(), configured,
+        boolean enabled = false, kill = false;
+        try {
+            enabled = settings.flag(SettingService.EXECUTION_ENABLED);
+            kill = settings.flag(SettingService.KILL_SWITCH);
+        } catch (RuntimeException ignored) {
+            // DB가 없으면 꺼진 것으로 표시합니다.
+        }
+        return new SystemStatus(executionMode, enabled, kill, toss.enabled(), configured,
                 toss.minRequestIntervalMillis(), aiMonthlyCallLimit, aiCalls, reachable, timeZone, dbTime,
                 LocalDateTime.now(KST), historyYears);
     }

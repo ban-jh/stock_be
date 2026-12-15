@@ -11,4 +11,11 @@
  </resultMap>
  <select id="findRecent" resultMap="row">SELECT * FROM aim_execution ORDER BY started_at DESC LIMIT #{limit}</select>
  <select id="findById" resultMap="row">SELECT * FROM aim_execution WHERE execution_id=#{executionId}</select>
+ <insert id="insert">INSERT INTO aim_execution(execution_id,idempotency_key,trigger_type,execution_mode,status) VALUES(#{executionId},#{key},#{trigger},'PAPER','RUNNING')</insert>
+ <select id="findByKey" resultMap="row">SELECT * FROM aim_execution WHERE idempotency_key=#{key}</select>
+ <update id="finish">
+  UPDATE aim_execution SET status=#{status}, strategy_code=#{strategyCode}, strategy_version=#{strategyVersion}, stop_reason=#{stopReason},
+   summary_json=#{summaryJson}, finished_at=CURRENT_TIMESTAMP(3) WHERE execution_id=#{executionId}
+ </update>
+ <update id="failUnfinished">UPDATE aim_execution SET status='FAILED', stop_reason=#{reason}, finished_at=CURRENT_TIMESTAMP(3) WHERE status IN ('QUEUED','RUNNING')</update>
 </mapper>

@@ -15,4 +15,5 @@
  </insert>
  <update id="disableEnabledVersions">UPDATE aim_strategy SET enabled=FALSE WHERE strategy_code=#{strategyCode} AND enabled=TRUE</update>
  <update id="enableVersion">UPDATE aim_strategy SET enabled=TRUE WHERE strategy_code=#{strategyCode} AND version_no=#{versionNo} AND execution_mode='PAPER'</update>
+ <select id="lockByCode" resultType="long">SELECT strategy_id FROM aim_strategy WHERE strategy_code=#{strategyCode} FOR UPDATE</select>
 </mapper>

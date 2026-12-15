@@ -1,7 +1,7 @@
 # 1단계 산출물: 핵심 데이터베이스 설계
 
-- 상태: 설계 초안
-- 기준 DDL: dbscript/01_schema_core.sql
+- 상태: 설계 초안 (7절 2026-12-15 추가)
+- 기준 DDL: dbscript/01_schema_core.sql, 02_schema_market_data.sql, 03_schema_trading.sql
 - DBMS: MariaDB / InnoDB / utf8mb4
 - 작성일: 2026-11-25
 
@@ -197,4 +197,25 @@ erDiagram
 3. 6개 테이블, 인덱스, FK, CHECK와 초기 PAPER 설정을 확인합니다.
 4. 실제 적용 결과와 DB 버전을 기록하고 필요하면 DDL과 문서를 함께 수정합니다.
 
-후속 확정 항목은 활성 전략 유일성, 주문 상태/체결 테이블, 포트폴리오 스냅샷, AI 비용 통화와 월간 집계 기준, 멱등 키 생성·보존 정책, 스키마 버전 관리 방식입니다.
+후속 확정 항목은 AI 비용 통화와 월간 집계 기준, 스키마 버전 관리 방식입니다. 활성 전략 유일성, 주문 상태·체결, 포트폴리오 스냅샷, 멱등 키는 아래 7절(2026-12-15)에서 정했습니다.
+
+## 7. 3-1·4·5·6단계 추가 테이블 (2026-12-15, dbscript/03_schema_trading.sql)
+
+개발 DB에 적용해 확인했습니다. 금액은 원, 비율은 소수입니다.
+
+| 테이블 / 변경 | 핵심 컬럼·제약 | 용도 |
+|---|---|---|
+| aim_strategy + `enabled_code` | 계산 열 `IF(enabled, strategy_code, NULL)` PERSISTENT, UNIQUE `uk_strategy_enabled` | 같은 전략 코드의 활성 버전은 하나 |
+| aim_backtest_run + `cost_mode` | ZERO/BASE/DOUBLE, 기본 BASE | 백테스트 비용 설정 |
+| aim_backtest_trade + `realized_pnl` | 매도만 값 | 거래별 실현손익 |
+| aim_investment_plan | idempotency_key UNIQUE, mode PAPER/LIVE, strategy_code·version, start/end_date, investment_amount > 0, loss_limit_rate (0,1), status SCHEDULED/ACTIVE/STOPPED/ENDED, stop_reason, `active_slot` UNIQUE(진행 중일 때만 mode) | 운용 계획, 모드당 진행 계획 1개 |
+| aim_paper_state | PK plan_id(FK), cash, day_index, last_processed_date, pending_json(JSON) | PAPER 계좌 현금·판단일 계산·다음 날 체결할 주문 |
+| aim_paper_position | PK(plan_id, symbol), quantity > 0, entry_price(슬리피지 반영 평균 매수가), entry_cost(매수 금액+수수료), entry_date, entry_day_index | PAPER 보유 |
+| aim_paper_order | order_id, plan_id, execution_id(FK), symbol, side, budget, reason ENTRY/HOLD_PERIOD/MANUAL, rationale, decided_on, status DECIDED/FILLED/CANCELLED/CARRIED, status_reason | 판단(주문)과 상태 |
+| aim_paper_fill | fill_id, plan_id, execution_id(FK), trade_date, quantity, price, commission, tax, realized_pnl, reason, limit_down_flag, rationale | 체결(전량 체결, 부분 체결 없음) |
+| aim_paper_equity | PK(plan_id, trade_date), cash, holdings_value, total_equity, benchmark_value(KOSPI) | 일별 자산 |
+| aim_order_request | idempotency_key UNIQUE, scheduled_date, instrument_id(FK), side, amount(매수)/quantity·sell_all(매도) CHECK, price_type OPEN, status SCHEDULED/EXECUTED/FAILED/CANCELLED, failure_reason, plan_id, fill_id | 수동 주문 예약 |
+| aim_market_holiday | PK(market_code, holiday_date), description | 평일 휴장일(사용자 등록) |
+| aim_system_setting 추가 행 | execution.kill_switch(_reason), risk.plan_min_amount, risk.plan_max_amount, risk.order_max_amount, schedule.enabled | 전체 중지·한도·일정. 한도는 빈 값으로 시작 |
+
+멱등 키는 삭제하지 않고 보존합니다. 매일 일정의 실행 키는 `SCHEDULED-PAPER-<거래일>`, 화면 요청은 화면이 만든 무작위 키입니다.

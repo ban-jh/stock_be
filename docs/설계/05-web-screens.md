@@ -122,25 +122,25 @@
 
 ## 7. 미정 사항
 
-- 투자금 최소·최대 한도 값
-- 수동 주문에 지정가를 허용할지
-- 운용 계획 진행 중 수동 주문을 허용할지(자동 판단과 같은 종목을 건드릴 때의 처리)
+- 투자금 최소·최대 한도 값 → 시스템 관리 화면 설정(사용자가 정함, 05-user-decisions.md A3·A4)
+- 수동 주문에 지정가를 허용할지 → 지금은 시가만(C3)
+- 운용 계획 진행 중 수동 주문을 허용할지 → 진행 계획의 계좌에서만 허용, 같은 종목은 수량 합산(C2)
 - LIVE 탭에서 토스 앱으로 직접 한 매매를 손익 계산에 포함하는 방식
 
-## 8. 구현 현황 (2026-12-10)
+## 8. 구현 현황 (2026-12-10, 2026-12-15 서버 연결)
 
 | 메뉴 | 경로 | 상태 | 사용 API |
 |---|---|---|---|
 | 대시보드 | `/dashboard` | 구현 | `/api/system/health`, `/api/system/status`, `/api/strategies`, `/api/executions`, `/api/market-data/summary`, `/api/system/roadmap`, 계획 API(`/api/portfolio/summary`, `/api/investment-plans`, `/api/order-requests`) |
 | 진행 현황 | `/progress` | 구현 | `/api/system/roadmap` |
-| 투자 현황 | `/portfolio` | 화면 완성 | 계획 API `/api/portfolio/*?mode=`, 토스 직접 조회 `/api/toss/accounts`, `/api/toss/accounts/{seq}/holdings` |
-| 매매 예약 | `/orders` | 화면 완성(저장 잠금) | 계획 API `/api/investment-plans`, `/api/order-requests` |
+| 투자 현황 | `/portfolio` | 구현(PAPER, 2026-12-15) · LIVE는 토스 직접 조회만 | 계획 API `/api/portfolio/*?mode=`, 토스 직접 조회 `/api/toss/accounts`, `/api/toss/accounts/{seq}/holdings` |
+| 매매 예약 | `/orders` | 구현(PAPER, 2026-12-15) | 계획 API `/api/investment-plans`, `/api/order-requests` |
 | 투자 전략 | `/strategies` | 구현 | `/api/strategies` |
 | 투자 종목 | `/instruments` | 구현 | `/api/instruments` |
-| 백테스트 | `/backtests` | 화면 완성(실행 잠금) | 계획 API `/api/backtests` |
-| 실행 이력 | `/executions` | 구현(조회) | `/api/executions` |
+| 백테스트 | `/backtests` | 구현(2026-12-15) | 계획 API `/api/backtests` |
+| 실행 이력 | `/executions` | 구현(조회 + PAPER 지금 실행, 2026-12-15) | `/api/executions` |
 | 시장 데이터 | `/market-data` | 구현 | `/api/market-data/*` |
-| 시스템 관리 | `/system` | 구현 | `/api/system/status`, `/api/ai-usage` |
+| 시스템 관리 | `/system` | 구현(+ 설정·전체 중지·휴장일, 2026-12-15) | `/api/system/status`, `/api/ai-usage`, `/api/system/settings`, `/api/system/kill-switch`, `/api/system/holidays` |
 
 **서버 기능이 없을 때:** 계획된 API 경로가 없으면 백엔드가 404 `NOT_FOUND`를 주고, 화면(`isNotReady()`)은 "서버 기능 준비 전" 안내를 보여 주며 저장·실행 버튼을 잠급니다. 숫자는 표시하지 않습니다. 백엔드가 아래 계약대로 API를 만들면 화면 수정 없이 동작합니다.
 
@@ -152,7 +152,8 @@
 - `Trade`: tradeDate, symbol, displayName, side(`BUY`/`SELL`), quantity, price, amount, cost, reason(`SIGNAL`/`HOLDING_PERIOD`/`STOP_LOSS`/`MANUAL`), source
 - `InvestmentPlan`: planId, mode, strategyCode, strategyVersion, startDate, endDate, investmentAmount, lossLimitRate, status(`SCHEDULED`/`ACTIVE`/`STOPPED`/`ENDED`), stopReason, createdAt. 생성 요청에 idempotencyKey 포함
 - `OrderRequest`: requestId, idempotencyKey, mode, scheduledDate, marketCode, symbol, displayName, side, amount, quantity, sellAll, priceType(`OPEN`), status(`SCHEDULED`/`EXECUTED`/`FAILED`/`CANCELLED`), failureReason, createdAt. 생성 요청은 instrumentId로 종목 지정
-- `BacktestRun`: runId, strategyCode, strategyVersion, startDate, endDate, segment(`FULL`/`TRAIN`/`TEST`), costMode(`ZERO`/`BASE`/`DOUBLE`), status, metrics(totalReturn, annualReturn, maxDrawdown, volatility, sharpe, winRate, averageProfit, tradeCount, turnover, totalCost), benchmarkReturn, survivorshipNote, message, createdAt, finishedAt
-- `BacktestDetail` = BacktestRun + equity(EquityPoint[]), trades(Trade[]), sensitivity({costMode, totalReturn, maxDrawdown}[])
+- `BacktestRun`: runId(문자열 UUID, 2026-12-15 숫자에서 변경), strategyCode, strategyVersion, startDate, endDate, segment(`FULL`/`TRAIN`/`TEST`), costMode(`ZERO`/`BASE`/`DOUBLE`), status, metrics(totalReturn, annualReturn, maxDrawdown, volatility, sharpe, winRate, averageProfit, tradeCount, turnover, totalCost), benchmarkReturn, survivorshipNote, message, createdAt, finishedAt
+- `BacktestDetail` = BacktestRun + equity(EquityPoint[]), trades(Trade[]), sensitivity({costMode, totalReturn, maxDrawdown, tradeCount}[]), config, dataNotes
+- 2026-12-15 추가 필드: `PortfolioSummary`에 planId·planStatus·strategyCode·strategyVersion, `Holding.priceDate`, `Trade`에 realizedProfit·rationale·limitDownFlag, reason에 `END_OF_TEST`, `BacktestRun.initialCash`. PAPER 계획이 없으면 포트폴리오 API는 409(화면은 "운용 계획을 먼저 만드세요")
 
 자산 곡선 차트는 dataviz 기본 팔레트 1번(파랑 `#257de0`, 내 자산·전략)과 2번(주황 `#f47230`, KOSPI, 점선)을 쓰며 팔레트 검증기를 통과했습니다. 이중 축은 쓰지 않고, 범례·마우스 오버 툴팁·표로 보기를 제공합니다.

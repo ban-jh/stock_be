@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  백테스트 결과 SQL (aim_backtest_run / aim_backtest_trade / aim_backtest_equity, dbscript/02·03).
+  run 상태: RUNNING → COMPLETED 또는 FAILED. 화면에는 COMPLETED를 SUCCEEDED로 바꿔 보여 줍니다(BacktestService).
+  체결·자산은 서비스가 500행씩 나눠 여러 행 INSERT로 넣습니다.
+-->
+<mapper namespace="org.shaloman.pj.backtest.mapper.BacktestMapper">
+ <resultMap id="run" type="org.shaloman.pj.backtest.mapper.BacktestRunRow">
+  <constructor>
+   <arg column="run_id" javaType="string"/><arg column="strategy_code" javaType="string"/><arg column="strategy_version" javaType="int"/>
+   <arg column="config_json" javaType="string"/><arg column="start_date" javaType="java.time.LocalDate"/><arg column="end_date" javaType="java.time.LocalDate"/>
+   <arg column="period_role" javaType="string"/><arg column="cost_mode" javaType="string"/><arg column="initial_cash" javaType="java.math.BigDecimal"/>
+   <arg column="status" javaType="string"/><arg column="metrics_json" javaType="string"/><arg column="data_notes_json" javaType="string"/>
+   <arg column="started_at" javaType="java.time.LocalDateTime"/><arg column="finished_at" javaType="java.time.LocalDateTime"/><arg column="error_message" javaType="string"/>
+  </constructor>
+ </resultMap>
+ <resultMap id="equity" type="org.shaloman.pj.investment.portfolio.dto.EquityPointView">
+  <constructor>
+   <arg column="trade_date" javaType="java.time.LocalDate"/><arg column="total_equity" javaType="java.math.BigDecimal"/><arg column="benchmark_value" javaType="java.math.BigDecimal"/>
+  </constructor>
+ </resultMap>
+ <insert id="insertRun">
+  INSERT INTO aim_backtest_run(run_id,strategy_code,strategy_version,config_json,start_date,end_date,period_role,cost_mode,initial_cash,status)
+  VALUES(#{runId},#{strategyCode},#{strategyVersion},#{configJson},#{startDate},#{endDate},#{periodRole},#{costMode},#{initialCash},'RUNNING')
+ </insert>
+ <update id="finish">UPDATE aim_backtest_run SET status='COMPLETED', metrics_json=#{metricsJson}, data_notes_json=#{dataNotesJson}, finished_at=CURRENT_TIMESTAMP(3) WHERE run_id=#{runId}</update>
+ <update id="fail">UPDATE aim_backtest_run SET status='FAILED', error_message=#{message}, finished_at=CURRENT_TIMESTAMP(3) WHERE run_id=#{runId}</update>
+ <update id="failAllRunning">UPDATE aim_backtest_run SET status='FAILED', error_message=#{message}, finished_at=CURRENT_TIMESTAMP(3) WHERE status='RUNNING'</update>
+ <select id="countRunning" resultType="int">SELECT COUNT(*) FROM aim_backtest_run WHERE status='RUNNING'</select>
+ <insert id="insertTrades">
+  INSERT INTO aim_backtest_trade(run_id,symbol,side,trade_date,quantity,price,commission,tax,realized_pnl,reason,limit_down_flag) VALUES
+  <foreach collection="rows" item="r" separator=",">(#{runId},#{r.symbol},#{r.side},#{r.tradeDate},#{r.quantity},#{r.price},#{r.commission},#{r.tax},#{r.realizedPnl},#{r.reason},#{r.limitDownFlag})</foreach>
+ </insert>
+ <insert id="insertEquity">
+  INSERT INTO aim_backtest_equity(run_id,trade_date,cash,holdings_value,total_equity,benchmark_value) VALUES
+  <foreach collection="rows" item="r" separator=",">(#{runId},#{r.tradeDate},#{r.cash},#{r.holdingsValue},#{r.totalEquity},#{r.benchmark})</foreach>
+ </insert>
+ <select id="findAll" resultMap="run">SELECT * FROM aim_backtest_run ORDER BY started_at DESC LIMIT #{limit}</select>
+ <select id="findById" resultMap="run">SELECT * FROM aim_backtest_run WHERE run_id=#{runId}</select>
+ <select id="findTrades" resultType="map">
+  SELECT t.trade_date AS tradeDate, t.symbol, COALESCE(m.display_name,t.symbol) AS displayName, t.side, t.quantity, t.price,
+   t.commission, t.tax, t.realized_pnl AS realizedPnl, t.reason, t.limit_down_flag AS limitDownFlag
+  FROM aim_backtest_trade t LEFT JOIN aim_stock_master m ON m.market_code='KR' AND m.symbol=t.symbol
+  WHERE t.run_id=#{runId} ORDER BY t.trade_date, t.trade_id
+ </select>
+ <select id="findEquity" resultMap="equity">SELECT trade_date,total_equity,benchmark_value FROM aim_backtest_equity WHERE run_id=#{runId} ORDER BY trade_date</select>
+</mapper>

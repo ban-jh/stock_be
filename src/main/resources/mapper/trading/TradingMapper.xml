@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  운용 계획·PAPER 가상 계좌·수동 주문 예약 SQL (dbscript/03_schema_trading.sql).
+  컬럼 이름(snake_case)은 mybatis map-underscore-to-camel-case 설정으로 필드(camelCase)에 자동 매핑됩니다.
+  "진행 중" 계획 = status IN ('SCHEDULED','ACTIVE'). active_slot은 진행 중일 때만 mode 값을 가져 UNIQUE로 모드당 1개를 보장합니다.
+-->
+<mapper namespace="org.shaloman.pj.trading.mapper.TradingMapper">
+ <resultMap id="equity" type="org.shaloman.pj.investment.portfolio.dto.EquityPointView">
+  <constructor>
+   <arg column="trade_date" javaType="java.time.LocalDate"/><arg column="total_equity" javaType="java.math.BigDecimal"/><arg column="benchmark_value" javaType="java.math.BigDecimal"/>
+  </constructor>
+ </resultMap>
+
+ <!-- ── 운용 계획 ── -->
+ <insert id="insertPlan" useGeneratedKeys="true" keyProperty="planId">
+  INSERT INTO aim_investment_plan(idempotency_key,mode,strategy_code,strategy_version,start_date,end_date,investment_amount,loss_limit_rate,status,active_slot)
+  VALUES(#{idempotencyKey},#{mode},#{strategyCode},#{strategyVersion},#{startDate},#{endDate},#{investmentAmount},#{lossLimitRate},'SCHEDULED',#{mode})
+ </insert>
+ <select id="findPlan" resultType="org.shaloman.pj.trading.domain.InvestmentPlan">SELECT * FROM aim_investment_plan WHERE plan_id=#{planId}</select>
+ <select id="findPlanByKey" resultType="org.shaloman.pj.trading.domain.InvestmentPlan">SELECT * FROM aim_investment_plan WHERE idempotency_key=#{key}</select>
+ <select id="findOpenPlan" resultType="org.shaloman.pj.trading.domain.InvestmentPlan">SELECT * FROM aim_investment_plan WHERE active_slot=#{mode}</select>
+ <select id="lockOpenPlan" resultType="org.shaloman.pj.trading.domain.InvestmentPlan">SELECT * FROM aim_investment_plan WHERE active_slot=#{mode} FOR UPDATE</select>
+ <select id="findLatestPlan" resultType="org.shaloman.pj.trading.domain.InvestmentPlan">
+  SELECT * FROM aim_investment_plan WHERE mode=#{mode} ORDER BY (active_slot IS NULL), plan_id DESC LIMIT 1
+ </select>
+ <select id="findPlans" resultType="org.shaloman.pj.trading.domain.InvestmentPlan">SELECT * FROM aim_investment_plan ORDER BY plan_id DESC LIMIT 100</select>
+ <!-- 끝난 상태(STOPPED/ENDED)로 바꾸면 active_slot을 NULL로 비워 새 계획을 만들 수 있게 함 -->
+ <update id="updatePlanStatus">
+  UPDATE aim_investment_plan SET status=#{status}, stop_reason=#{stopReason},
+   active_slot=CASE WHEN #{status} IN ('SCHEDULED','ACTIVE') THEN mode ELSE NULL END
+  WHERE plan_id=#{planId}
+ </update>
+
+ <!-- ── PAPER 계좌 상태·보유 (하루 처리 뒤 보유는 모두 지우고 다시 넣음) ── -->
+ <insert id="insertState">INSERT INTO aim_paper_state(plan_id,cash,day_index,last_processed_date,pending_json) VALUES(#{planId},#{cash},#{dayIndex},#{lastProcessedDate},#{pendingJson})</insert>
+ <select id="findState" resultType="org.shaloman.pj.trading.domain.PaperState">SELECT * FROM aim_paper_state WHERE plan_id=#{planId}</select>
+ <update id="updateState">UPDATE aim_paper_state SET cash=#{cash}, day_index=#{dayIndex}, last_processed_date=#{lastProcessedDate}, pending_json=#{pendingJson} WHERE plan_id=#{planId}</update>
+ <select id="findPositions" resultType="org.shaloman.pj.trading.domain.PaperPosition">SELECT * FROM aim_paper_position WHERE plan_id=#{planId} ORDER BY entry_date, symbol</select>
+ <delete id="deletePositions">DELETE FROM aim_paper_position WHERE plan_id=#{planId}</delete>
+ <insert id="insertPositions">
+  INSERT INTO aim_paper_position(plan_id,symbol,exchange_code,quantity,entry_price,entry_cost,entry_date,entry_day_index,source) VALUES
+  <foreach collection="rows" item="r" separator=",">(#{r.planId},#{r.symbol},#{r.exchangeCode},#{r.quantity},#{r.entryPrice},#{r.entryCost},#{r.entryDate},#{r.entryDayIndex},#{r.source})</foreach>
+ </insert>
+
+ <!-- ── PAPER 주문(엔진 판단)·체결·일별 자산 ── -->
+ <insert id="insertPaperOrder" useGeneratedKeys="true" keyProperty="orderId" keyColumn="order_id">
+  INSERT INTO aim_paper_order(plan_id,execution_id,symbol,side,budget,reason,rationale,decided_on,status,source)
+  VALUES(#{planId},#{executionId},#{symbol},#{side},#{budget},#{reason},#{rationale},#{decidedOn},'DECIDED',#{source})
+ </insert>
+ <update id="updatePaperOrder">UPDATE aim_paper_order SET status=#{status}, status_reason=#{reason} WHERE order_id=#{orderId}</update>
+ <update id="cancelDecidedOrders">UPDATE aim_paper_order SET status='CANCELLED', status_reason=#{reason} WHERE plan_id=#{planId} AND status IN ('DECIDED','CARRIED')</update>
+ <insert id="insertFill" useGeneratedKeys="true" keyProperty="fillId" keyColumn="fill_id">
+  INSERT INTO aim_paper_fill(plan_id,execution_id,symbol,side,trade_date,quantity,price,commission,tax,realized_pnl,reason,limit_down_flag,rationale,source)
+  VALUES(#{planId},#{executionId},#{symbol},#{side},#{tradeDate},#{quantity},#{price},#{commission},#{tax},#{realizedPnl},#{reason},#{limitDownFlag},#{rationale},#{source})
+ </insert>
+ <insert id="insertEquity">
+  INSERT INTO aim_paper_equity(plan_id,trade_date,cash,holdings_value,total_equity,benchmark_value) VALUES(#{planId},#{tradeDate},#{cash},#{holdingsValue},#{totalEquity},#{benchmark})
+  ON DUPLICATE KEY UPDATE cash=VALUES(cash), holdings_value=VALUES(holdings_value), total_equity=VALUES(total_equity), benchmark_value=VALUES(benchmark_value)
+ </insert>
+ <select id="findEquity" resultMap="equity">
+  SELECT trade_date,total_equity,benchmark_value FROM aim_paper_equity WHERE plan_id=#{planId}
+  <if test="from != null"> AND trade_date &gt;= #{from}</if><if test="to != null"> AND trade_date &lt;= #{to}</if>
+  ORDER BY trade_date
+ </select>
+ <select id="findFills" resultType="map">
+  SELECT f.trade_date AS tradeDate, f.symbol, COALESCE(m.display_name,f.symbol) AS displayName, f.side, f.quantity, f.price,
+   f.commission, f.tax, f.realized_pnl AS realizedPnl, f.reason, f.rationale, f.limit_down_flag AS limitDownFlag, f.source
+  FROM aim_paper_fill f LEFT JOIN aim_stock_master m ON m.market_code='KR' AND m.symbol=f.symbol
+  WHERE f.plan_id=#{planId}
+  <if test="from != null"> AND f.trade_date &gt;= #{from}</if><if test="to != null"> AND f.trade_date &lt;= #{to}</if>
+  ORDER BY f.trade_date DESC, f.fill_id DESC
+ </select>
+ <!-- 실현손익·비용 합계(투자 현황 요약). 체결이 없으면 0 -->
+ <select id="fillTotals" resultType="map">
+  SELECT COALESCE(SUM(realized_pnl),0) AS realized, COALESCE(SUM(commission+tax),0) AS costs FROM aim_paper_fill WHERE plan_id=#{planId}
+ </select>
+ <select id="lastTwoEquity" resultType="map">SELECT trade_date AS tradeDate, total_equity AS totalEquity, benchmark_value AS benchmark FROM aim_paper_equity WHERE plan_id=#{planId} ORDER BY trade_date DESC LIMIT 2</select>
+ <select id="firstEquity" resultType="map">SELECT trade_date AS tradeDate, total_equity AS totalEquity, benchmark_value AS benchmark FROM aim_paper_equity WHERE plan_id=#{planId} ORDER BY trade_date LIMIT 1</select>
+
+ <!-- ── 수동 주문 예약 (종목명은 투자 종목 테이블에서 붙임) ── -->
+ <sql id="requestColumns">r.*, COALESCE(i.display_name, r.symbol) AS display_name</sql>
+ <insert id="insertOrderRequest" useGeneratedKeys="true" keyProperty="requestId">
+  INSERT INTO aim_order_request(idempotency_key,mode,scheduled_date,market_code,symbol,instrument_id,side,amount,quantity,sell_all,price_type,status,plan_id)
+  VALUES(#{idempotencyKey},#{mode},#{scheduledDate},#{marketCode},#{symbol},#{instrumentId},#{side},#{amount},#{quantity},#{sellAll},#{priceType},'SCHEDULED',#{planId})
+ </insert>
+ <select id="findOrderRequest" resultType="org.shaloman.pj.trading.domain.OrderRequest">
+  SELECT <include refid="requestColumns"/> FROM aim_order_request r JOIN aim_instrument i ON i.instrument_id=r.instrument_id WHERE r.request_id=#{requestId}
+ </select>
+ <select id="findOrderRequestByKey" resultType="org.shaloman.pj.trading.domain.OrderRequest">
+  SELECT <include refid="requestColumns"/> FROM aim_order_request r JOIN aim_instrument i ON i.instrument_id=r.instrument_id WHERE r.idempotency_key=#{key}
+ </select>
+ <select id="findOrderRequests" resultType="org.shaloman.pj.trading.domain.OrderRequest">
+  SELECT <include refid="requestColumns"/> FROM aim_order_request r JOIN aim_instrument i ON i.instrument_id=r.instrument_id ORDER BY r.scheduled_date DESC, r.request_id DESC LIMIT #{limit}
+ </select>
+ <!-- 그날 체결할 대기 예약. side DESC = SELL이 BUY보다 먼저 -->
+ <select id="findDueOrderRequests" resultType="org.shaloman.pj.trading.domain.OrderRequest">
+  SELECT <include refid="requestColumns"/> FROM aim_order_request r JOIN aim_instrument i ON i.instrument_id=r.instrument_id
+  WHERE r.plan_id=#{planId} AND r.status='SCHEDULED' AND r.scheduled_date=#{day} ORDER BY r.side DESC, r.request_id
+ </select>
+ <!-- 예약일이 지났는데 아직 대기인 예약(그날 일봉이 없어 처리되지 못함 → 서비스가 FAILED 처리) -->
+ <select id="findOverdueOrderRequests" resultType="org.shaloman.pj.trading.domain.OrderRequest">
+  SELECT <include refid="requestColumns"/> FROM aim_order_request r JOIN aim_instrument i ON i.instrument_id=r.instrument_id
+  WHERE r.plan_id=#{planId} AND r.status='SCHEDULED' AND r.scheduled_date &lt; #{day}
+ </select>
+ <update id="cancelPlanRequests">UPDATE aim_order_request SET status='CANCELLED', failure_reason=#{reason} WHERE plan_id=#{planId} AND status='SCHEDULED'</update>
+ <update id="updateOrderRequest">UPDATE aim_order_request SET status=#{status}, failure_reason=#{reason}, fill_id=#{fillId} WHERE request_id=#{requestId}</update>
+</mapper>

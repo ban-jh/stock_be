@@ -98,7 +98,7 @@
 
 ## 4. 오류 응답
 
-- 입력 검증 실패: HTTP 400, INVALID_REQUEST
+- 입력 검증 실패: HTTP 400, INVALID_REQUEST (JSON 형식 오류·날짜 형식 오류 등 본문을 읽을 수 없는 경우 포함, 2026-12-15)
 - 잘못된 값/중복 버전: HTTP 400 또는 DB 중복 HTTP 409
 - 조회 대상 없음: HTTP 404, NOT_FOUND
 - 예상하지 못한 서버 오류: HTTP 500, INTERNAL_ERROR

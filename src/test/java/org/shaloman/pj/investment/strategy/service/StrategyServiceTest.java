@@ -38,7 +38,7 @@ class StrategyServiceTest {
     @Test
     void 새_버전은_항상_비활성_PAPER로_저장한다() {
         when(mapper.findByCodeAndVersion("CORE", 1)).thenReturn(null, version("PAPER"));
-        service.create(new CreateStrategyVersionRequest(" CORE ", 1, " 기본 ", Map.of("risk", Map.of("minimumCashRatio", 0.2))));
+        service.create(new CreateStrategyVersionRequest(" CORE ", 1, " 기본 ", validConfig()));
 
         ArgumentCaptor<StrategyVersion> saved = ArgumentCaptor.forClass(StrategyVersion.class);
         verify(mapper).insert(saved.capture());
@@ -47,6 +47,24 @@ class StrategyServiceTest {
         assertThat(saved.getValue().getStrategyCode()).isEqualTo("CORE");
         assertThat(saved.getValue().getStrategyName()).isEqualTo("기본");
         assertThat(saved.getValue().getConfigJson()).contains("\"minimumCashRatio\":0.2");
+    }
+
+    @Test
+    void schemaVersion_1_규칙에_맞지_않는_설정은_저장하지_않는다() {
+        when(mapper.findByCodeAndVersion("CORE", 1)).thenReturn(null);
+        assertThatThrownBy(() -> service.create(new CreateStrategyVersionRequest("CORE", 1, "x", Map.of("risk", Map.of("minimumCashRatio", 0.2)))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("schemaVersion");
+        verify(mapper, never()).insert(any());
+    }
+
+    /** 테스트용 설정. 숫자는 형식 검사를 통과하기 위한 값이며 실제 전략 값이 아닙니다. */
+    private static Map<String, Object> validConfig() {
+        return Map.of("schemaVersion", 1, "market", "KR", "rebalanceEveryTradingDays", 2,
+                "universe", Map.of("liquidityLookbackDays", 20, "minAvgTradingValueKrw", 0, "volatilityLookbackDays", 20, "universeSize", 30, "excludeZeroVolumeDays", true),
+                "entry", Map.of("type", "MOMENTUM", "lookbackDays", 20),
+                "exit", Map.of("holdTradingDays", 3, "stopLossPct", 7),
+                "sizing", Map.of("type", "INVERSE_VOLATILITY", "maxPositions", 5, "maxPositionWeight", 0.3, "minimumCashRatio", 0.2),
+                "costs", Map.of("commissionRate", 0, "sellTaxRateKospi", 0, "sellTaxRateKosdaq", 0, "slippageBps", 0));
     }
 
     @Test
@@ -62,6 +80,7 @@ class StrategyServiceTest {
         when(mapper.findByCodeAndVersion("CORE", 2)).thenReturn(version("PAPER"));
         service.activatePaper("CORE", 2);
         var order = inOrder(mapper);
+        order.verify(mapper).lockByCode("CORE");
         order.verify(mapper).disableEnabledVersions("CORE");
         order.verify(mapper).enableVersion("CORE", 2);
     }
